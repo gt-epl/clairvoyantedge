@@ -1,0 +1,66 @@
+syntax = "proto3";
+package common;
+option go_package = "github.gatech.edu/cs-epl/clairvoyantedge/pkg/common";
+
+import "pkg/common/shared.proto";
+
+service CVServer {
+  rpc HandleCVRequest (CVRequest) returns (CVReply);
+}
+
+message CVRequest{
+  oneof request {
+    VideoRequest videorequest = 1;
+    MissedDeliveryRequest misseddeliveryrequest = 2;
+    DownloadCompleteRequest downloadcompleterequest = 3;
+  }
+}
+
+message CVReply{
+  oneof reply{
+    VideoReply videoreply = 1;
+    StatusReply status = 2;
+  }
+}
+
+message StatusReply{
+  string status = 1;
+}
+
+message VideoReply {
+  int64 token_id = 1;
+  repeated string urls = 2;
+}
+
+message VideoRequest {
+  string video_id = 1;
+  Route route = 2;
+  int64 timestamp = 3;
+}
+
+message MissedDeliveryRequest {
+    int64 token_id = 1;
+    repeated Segment segments = 2;
+    string node_id = 3;
+    int64 timestamp = 4;
+}
+
+message DownloadCompleteRequest {
+  repeated string segment_ids = 1;
+  string node_id = 2;
+}
+
+// mmwave antenna model updates
+
+service MonitoringServer {
+  rpc UpdateModel (ModelUpdateRequest) returns (ModelUpdateReply);
+}
+
+message ModelUpdateRequest {
+  string node_id = 1;
+  map<int64,double> model=2;
+}
+
+message ModelUpdateReply{
+  string status = 1;
+}

@@ -1,0 +1,22 @@
+syntax = "proto3";
+package common;
+option go_package = "github.gatech.edu/cs-epl/clairvoyantedge/pkg/common";
+
+message Route {
+  int32 route_id = 1;
+  repeated Coordinate points = 2;
+}
+
+message Coordinate {
+  double x = 1;
+  double y = 2;
+  double speed = 3;
+  double time = 4;
+  double distance = 5;
+}
+
+message Segment {
+  string segment_id = 1;
+  int32 segment_size = 2;
+  string segment_name = 3; 
+}
