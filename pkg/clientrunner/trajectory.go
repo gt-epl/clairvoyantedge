@@ -8,15 +8,17 @@ import (
 	"strconv"
 
 	"github.com/golang/glog"
+	"github.gatech.edu/cs-epl/clairvoyantedge/pkg/common"
 )
 
 type Trajectory struct {
-	points []Point
+	id     string
+	points []common.Point
 	curIdx int
 }
 
 func NewTrajectory(filename string) *Trajectory {
-	trajectory := Trajectory{points: make([]Point, 0), curIdx: 0}
+	trajectory := Trajectory{id: filename, points: make([]common.Point, 0), curIdx: 0}
 	f, err := os.Open(filename)
 	if err != nil {
 		glog.Fatalf("Failed to open trajectory file %s: %v", filename, err)
@@ -39,10 +41,10 @@ func NewTrajectory(filename string) *Trajectory {
 		curlon, err := strconv.ParseFloat(rec[3], 64)
 		speed, err := strconv.ParseFloat(rec[5], 64)
 		timestamp, err := strconv.ParseFloat(rec[1], 64)
-		point := Point{lat: curlat, lon: curlon, speed: speed, timestamp: timestamp}
+		point := common.Point{Lat: curlat, Lon: curlon, Speed: speed, Timestamp: timestamp}
 		trajectory.points = append(trajectory.points, point)
 	}
-	glog.Infof("Got %d points in traj first=%f\n", len(trajectory.points), trajectory.points[0].timestamp)
+	glog.Infof("Got %d points in traj first=%f\n", len(trajectory.points), trajectory.points[0].Timestamp)
 	return &trajectory
 }
 
@@ -55,9 +57,9 @@ func (trajectory *Trajectory) Advance() bool {
 	advCtr := 1
 	timeMoved := false
 	if len(trajectory.points) > trajectory.curIdx+advCtr {
-		cur_timestamp := trajectory.points[trajectory.curIdx].timestamp
+		cur_timestamp := trajectory.points[trajectory.curIdx].Timestamp
 		trajectory.curIdx += advCtr
-		if trajectory.points[trajectory.curIdx].timestamp > cur_timestamp {
+		if trajectory.points[trajectory.curIdx].Timestamp > cur_timestamp {
 			//	glog.Infof("time is now %f point is x=%f, y=%f, curIdx is %d", trajectory.points[trajectory.curIdx].timestamp, trajectory.points[trajectory.curIdx].lon, trajectory.points[trajectory.curIdx].lat, trajectory.curIdx)
 			timeMoved = true
 		}
@@ -90,8 +92,8 @@ func (trajectory *Trajectory) LoadFromFile(filename string) {
 		curlon, err := strconv.ParseFloat(rec[3], 64)
 		speed, err := strconv.ParseFloat(rec[5], 64)
 		timestamp, err := strconv.ParseFloat(rec[1], 64)
-		point := Point{lat: curlat, lon: curlon, speed: speed, timestamp: timestamp}
+		point := common.Point{Lat: curlat, Lon: curlon, Speed: speed, Timestamp: timestamp}
 		trajectory.points = append(trajectory.points, point)
 	}
-	glog.Infof("Got %d points in traj first=%f\n", len(trajectory.points), trajectory.points[0].timestamp)
+	glog.Infof("Got %d points in traj first=%f\n", len(trajectory.points), trajectory.points[0].Timestamp)
 }

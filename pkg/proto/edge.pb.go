@@ -2,9 +2,9 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        v5.29.3
-// source: pkg/common/edge.proto
+// source: pkg/proto/edge.proto
 
-package common
+package proto
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -32,7 +32,7 @@ type DownloadReply struct {
 
 func (x *DownloadReply) Reset() {
 	*x = DownloadReply{}
-	mi := &file_pkg_common_edge_proto_msgTypes[0]
+	mi := &file_pkg_proto_edge_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -44,7 +44,7 @@ func (x *DownloadReply) String() string {
 func (*DownloadReply) ProtoMessage() {}
 
 func (x *DownloadReply) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_edge_proto_msgTypes[0]
+	mi := &file_pkg_proto_edge_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -57,7 +57,7 @@ func (x *DownloadReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadReply.ProtoReflect.Descriptor instead.
 func (*DownloadReply) Descriptor() ([]byte, []int) {
-	return file_pkg_common_edge_proto_rawDescGZIP(), []int{0}
+	return file_pkg_proto_edge_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *DownloadReply) GetTokenId() int64 {
@@ -83,10 +83,10 @@ func (x *DownloadReply) GetEvictedIds() []string {
 
 type DownloadRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
-	TokenId        int64                  `protobuf:"varint,1,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
+	TokenId        string                 `protobuf:"bytes,1,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
 	Segments       []*Segment             `protobuf:"bytes,2,rep,name=segments,proto3" json:"segments,omitempty"`
 	SegmentSources map[string]string      `protobuf:"bytes,3,rep,name=segment_sources,json=segmentSources,proto3" json:"segment_sources,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	ArrivalTime    int64                  `protobuf:"varint,4,opt,name=arrival_time,json=arrivalTime,proto3" json:"arrival_time,omitempty"`
+	ArrivalTime    float64                `protobuf:"fixed64,4,opt,name=arrival_time,json=arrivalTime,proto3" json:"arrival_time,omitempty"`
 	ContactTime    float64                `protobuf:"fixed64,5,opt,name=contact_time,json=contactTime,proto3" json:"contact_time,omitempty"`
 	ContactPoints  []*Coordinate          `protobuf:"bytes,6,rep,name=contact_points,json=contactPoints,proto3" json:"contact_points,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -95,7 +95,7 @@ type DownloadRequest struct {
 
 func (x *DownloadRequest) Reset() {
 	*x = DownloadRequest{}
-	mi := &file_pkg_common_edge_proto_msgTypes[1]
+	mi := &file_pkg_proto_edge_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -107,7 +107,7 @@ func (x *DownloadRequest) String() string {
 func (*DownloadRequest) ProtoMessage() {}
 
 func (x *DownloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_edge_proto_msgTypes[1]
+	mi := &file_pkg_proto_edge_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -120,14 +120,14 @@ func (x *DownloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadRequest.ProtoReflect.Descriptor instead.
 func (*DownloadRequest) Descriptor() ([]byte, []int) {
-	return file_pkg_common_edge_proto_rawDescGZIP(), []int{1}
+	return file_pkg_proto_edge_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *DownloadRequest) GetTokenId() int64 {
+func (x *DownloadRequest) GetTokenId() string {
 	if x != nil {
 		return x.TokenId
 	}
-	return 0
+	return ""
 }
 
 func (x *DownloadRequest) GetSegments() []*Segment {
@@ -144,7 +144,7 @@ func (x *DownloadRequest) GetSegmentSources() map[string]string {
 	return nil
 }
 
-func (x *DownloadRequest) GetArrivalTime() int64 {
+func (x *DownloadRequest) GetArrivalTime() float64 {
 	if x != nil {
 		return x.ArrivalTime
 	}
@@ -168,18 +168,17 @@ func (x *DownloadRequest) GetContactPoints() []*Coordinate {
 type SegmentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SegmentId     string                 `protobuf:"bytes,1,opt,name=segment_id,json=segmentId,proto3" json:"segment_id,omitempty"`
-	StartTime     int64                  `protobuf:"varint,2,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
-	EndTime       int64                  `protobuf:"varint,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	StartTime     float64                `protobuf:"fixed64,2,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime       float64                `protobuf:"fixed64,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	RouteId       int64                  `protobuf:"varint,4,opt,name=route_id,json=routeId,proto3" json:"route_id,omitempty"`
-	Remove        bool                   `protobuf:"varint,5,opt,name=remove,proto3" json:"remove,omitempty"`
-	IsEdge        bool                   `protobuf:"varint,6,opt,name=is_edge,json=isEdge,proto3" json:"is_edge,omitempty"`
+	Remove        bool                   `protobuf:"varint,5,opt,name=remove,proto3" json:"remove,omitempty"` // disconnection request for the client / route.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SegmentRequest) Reset() {
 	*x = SegmentRequest{}
-	mi := &file_pkg_common_edge_proto_msgTypes[2]
+	mi := &file_pkg_proto_edge_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -191,7 +190,7 @@ func (x *SegmentRequest) String() string {
 func (*SegmentRequest) ProtoMessage() {}
 
 func (x *SegmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_edge_proto_msgTypes[2]
+	mi := &file_pkg_proto_edge_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -204,7 +203,7 @@ func (x *SegmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SegmentRequest.ProtoReflect.Descriptor instead.
 func (*SegmentRequest) Descriptor() ([]byte, []int) {
-	return file_pkg_common_edge_proto_rawDescGZIP(), []int{2}
+	return file_pkg_proto_edge_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *SegmentRequest) GetSegmentId() string {
@@ -214,14 +213,14 @@ func (x *SegmentRequest) GetSegmentId() string {
 	return ""
 }
 
-func (x *SegmentRequest) GetStartTime() int64 {
+func (x *SegmentRequest) GetStartTime() float64 {
 	if x != nil {
 		return x.StartTime
 	}
 	return 0
 }
 
-func (x *SegmentRequest) GetEndTime() int64 {
+func (x *SegmentRequest) GetEndTime() float64 {
 	if x != nil {
 		return x.EndTime
 	}
@@ -242,13 +241,6 @@ func (x *SegmentRequest) GetRemove() bool {
 	return false
 }
 
-func (x *SegmentRequest) GetIsEdge() bool {
-	if x != nil {
-		return x.IsEdge
-	}
-	return false
-}
-
 type SegmentResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
@@ -259,7 +251,7 @@ type SegmentResponse struct {
 
 func (x *SegmentResponse) Reset() {
 	*x = SegmentResponse{}
-	mi := &file_pkg_common_edge_proto_msgTypes[3]
+	mi := &file_pkg_proto_edge_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -271,7 +263,7 @@ func (x *SegmentResponse) String() string {
 func (*SegmentResponse) ProtoMessage() {}
 
 func (x *SegmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_edge_proto_msgTypes[3]
+	mi := &file_pkg_proto_edge_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -284,7 +276,7 @@ func (x *SegmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SegmentResponse.ProtoReflect.Descriptor instead.
 func (*SegmentResponse) Descriptor() ([]byte, []int) {
-	return file_pkg_common_edge_proto_rawDescGZIP(), []int{3}
+	return file_pkg_proto_edge_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *SegmentResponse) GetStatus() string {
@@ -301,75 +293,74 @@ func (x *SegmentResponse) GetSegments() []string {
 	return nil
 }
 
-var File_pkg_common_edge_proto protoreflect.FileDescriptor
+var File_pkg_proto_edge_proto protoreflect.FileDescriptor
 
-const file_pkg_common_edge_proto_rawDesc = "" +
+const file_pkg_proto_edge_proto_rawDesc = "" +
 	"\n" +
-	"\x15pkg/common/edge.proto\x12\x06common\x1a\x17pkg/common/shared.proto\"l\n" +
+	"\x14pkg/proto/edge.proto\x12\x05proto\x1a\x16pkg/proto/shared.proto\"l\n" +
 	"\rDownloadReply\x12\x19\n" +
 	"\btoken_id\x18\x01 \x01(\x03R\atokenId\x12\x1f\n" +
 	"\vsegment_ids\x18\x02 \x03(\tR\n" +
 	"segmentIds\x12\x1f\n" +
 	"\vevicted_ids\x18\x03 \x03(\tR\n" +
-	"evictedIds\"\xf3\x02\n" +
+	"evictedIds\"\xf0\x02\n" +
 	"\x0fDownloadRequest\x12\x19\n" +
-	"\btoken_id\x18\x01 \x01(\x03R\atokenId\x12+\n" +
-	"\bsegments\x18\x02 \x03(\v2\x0f.common.SegmentR\bsegments\x12T\n" +
-	"\x0fsegment_sources\x18\x03 \x03(\v2+.common.DownloadRequest.SegmentSourcesEntryR\x0esegmentSources\x12!\n" +
-	"\farrival_time\x18\x04 \x01(\x03R\varrivalTime\x12!\n" +
-	"\fcontact_time\x18\x05 \x01(\x01R\vcontactTime\x129\n" +
-	"\x0econtact_points\x18\x06 \x03(\v2\x12.common.CoordinateR\rcontactPoints\x1aA\n" +
+	"\btoken_id\x18\x01 \x01(\tR\atokenId\x12*\n" +
+	"\bsegments\x18\x02 \x03(\v2\x0e.proto.SegmentR\bsegments\x12S\n" +
+	"\x0fsegment_sources\x18\x03 \x03(\v2*.proto.DownloadRequest.SegmentSourcesEntryR\x0esegmentSources\x12!\n" +
+	"\farrival_time\x18\x04 \x01(\x01R\varrivalTime\x12!\n" +
+	"\fcontact_time\x18\x05 \x01(\x01R\vcontactTime\x128\n" +
+	"\x0econtact_points\x18\x06 \x03(\v2\x11.proto.CoordinateR\rcontactPoints\x1aA\n" +
 	"\x13SegmentSourcesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb5\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9c\x01\n" +
 	"\x0eSegmentRequest\x12\x1d\n" +
 	"\n" +
 	"segment_id\x18\x01 \x01(\tR\tsegmentId\x12\x1d\n" +
 	"\n" +
-	"start_time\x18\x02 \x01(\x03R\tstartTime\x12\x19\n" +
-	"\bend_time\x18\x03 \x01(\x03R\aendTime\x12\x19\n" +
+	"start_time\x18\x02 \x01(\x01R\tstartTime\x12\x19\n" +
+	"\bend_time\x18\x03 \x01(\x01R\aendTime\x12\x19\n" +
 	"\broute_id\x18\x04 \x01(\x03R\arouteId\x12\x16\n" +
-	"\x06remove\x18\x05 \x01(\bR\x06remove\x12\x17\n" +
-	"\ais_edge\x18\x06 \x01(\bR\x06isEdge\"E\n" +
+	"\x06remove\x18\x05 \x01(\bR\x06remove\"E\n" +
 	"\x0fSegmentResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x1a\n" +
-	"\bsegments\x18\x02 \x03(\tR\bsegments2\x94\x01\n" +
+	"\bsegments\x18\x02 \x03(\tR\bsegments2\x90\x01\n" +
 	"\n" +
-	"EdgeServer\x12G\n" +
-	"\x15HandleDownloadRequest\x12\x17.common.DownloadRequest\x1a\x15.common.DownloadReply\x12=\n" +
+	"EdgeServer\x12E\n" +
+	"\x15HandleDownloadRequest\x12\x16.proto.DownloadRequest\x1a\x14.proto.DownloadReply\x12;\n" +
 	"\n" +
-	"getSegment\x12\x16.common.SegmentRequest\x1a\x17.common.SegmentResponseB5Z3github.gatech.edu/cs-epl/clairvoyantedge/pkg/commonb\x06proto3"
+	"getSegment\x12\x15.proto.SegmentRequest\x1a\x16.proto.SegmentResponseB4Z2github.gatech.edu/cs-epl/clairvoyantedge/pkg/protob\x06proto3"
 
 var (
-	file_pkg_common_edge_proto_rawDescOnce sync.Once
-	file_pkg_common_edge_proto_rawDescData []byte
+	file_pkg_proto_edge_proto_rawDescOnce sync.Once
+	file_pkg_proto_edge_proto_rawDescData []byte
 )
 
-func file_pkg_common_edge_proto_rawDescGZIP() []byte {
-	file_pkg_common_edge_proto_rawDescOnce.Do(func() {
-		file_pkg_common_edge_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_pkg_common_edge_proto_rawDesc), len(file_pkg_common_edge_proto_rawDesc)))
+func file_pkg_proto_edge_proto_rawDescGZIP() []byte {
+	file_pkg_proto_edge_proto_rawDescOnce.Do(func() {
+		file_pkg_proto_edge_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_pkg_proto_edge_proto_rawDesc), len(file_pkg_proto_edge_proto_rawDesc)))
 	})
-	return file_pkg_common_edge_proto_rawDescData
+	return file_pkg_proto_edge_proto_rawDescData
 }
 
-var file_pkg_common_edge_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
-var file_pkg_common_edge_proto_goTypes = []any{
-	(*DownloadReply)(nil),   // 0: common.DownloadReply
-	(*DownloadRequest)(nil), // 1: common.DownloadRequest
-	(*SegmentRequest)(nil),  // 2: common.SegmentRequest
-	(*SegmentResponse)(nil), // 3: common.SegmentResponse
-	nil,                     // 4: common.DownloadRequest.SegmentSourcesEntry
-	(*Segment)(nil),         // 5: common.Segment
-	(*Coordinate)(nil),      // 6: common.Coordinate
+var file_pkg_proto_edge_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_pkg_proto_edge_proto_goTypes = []any{
+	(*DownloadReply)(nil),   // 0: proto.DownloadReply
+	(*DownloadRequest)(nil), // 1: proto.DownloadRequest
+	(*SegmentRequest)(nil),  // 2: proto.SegmentRequest
+	(*SegmentResponse)(nil), // 3: proto.SegmentResponse
+	nil,                     // 4: proto.DownloadRequest.SegmentSourcesEntry
+	(*Segment)(nil),         // 5: proto.Segment
+	(*Coordinate)(nil),      // 6: proto.Coordinate
 }
-var file_pkg_common_edge_proto_depIdxs = []int32{
-	5, // 0: common.DownloadRequest.segments:type_name -> common.Segment
-	4, // 1: common.DownloadRequest.segment_sources:type_name -> common.DownloadRequest.SegmentSourcesEntry
-	6, // 2: common.DownloadRequest.contact_points:type_name -> common.Coordinate
-	1, // 3: common.EdgeServer.HandleDownloadRequest:input_type -> common.DownloadRequest
-	2, // 4: common.EdgeServer.getSegment:input_type -> common.SegmentRequest
-	0, // 5: common.EdgeServer.HandleDownloadRequest:output_type -> common.DownloadReply
-	3, // 6: common.EdgeServer.getSegment:output_type -> common.SegmentResponse
+var file_pkg_proto_edge_proto_depIdxs = []int32{
+	5, // 0: proto.DownloadRequest.segments:type_name -> proto.Segment
+	4, // 1: proto.DownloadRequest.segment_sources:type_name -> proto.DownloadRequest.SegmentSourcesEntry
+	6, // 2: proto.DownloadRequest.contact_points:type_name -> proto.Coordinate
+	1, // 3: proto.EdgeServer.HandleDownloadRequest:input_type -> proto.DownloadRequest
+	2, // 4: proto.EdgeServer.getSegment:input_type -> proto.SegmentRequest
+	0, // 5: proto.EdgeServer.HandleDownloadRequest:output_type -> proto.DownloadReply
+	3, // 6: proto.EdgeServer.getSegment:output_type -> proto.SegmentResponse
 	5, // [5:7] is the sub-list for method output_type
 	3, // [3:5] is the sub-list for method input_type
 	3, // [3:3] is the sub-list for extension type_name
@@ -377,27 +368,27 @@ var file_pkg_common_edge_proto_depIdxs = []int32{
 	0, // [0:3] is the sub-list for field type_name
 }
 
-func init() { file_pkg_common_edge_proto_init() }
-func file_pkg_common_edge_proto_init() {
-	if File_pkg_common_edge_proto != nil {
+func init() { file_pkg_proto_edge_proto_init() }
+func file_pkg_proto_edge_proto_init() {
+	if File_pkg_proto_edge_proto != nil {
 		return
 	}
-	file_pkg_common_shared_proto_init()
+	file_pkg_proto_shared_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pkg_common_edge_proto_rawDesc), len(file_pkg_common_edge_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pkg_proto_edge_proto_rawDesc), len(file_pkg_proto_edge_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_pkg_common_edge_proto_goTypes,
-		DependencyIndexes: file_pkg_common_edge_proto_depIdxs,
-		MessageInfos:      file_pkg_common_edge_proto_msgTypes,
+		GoTypes:           file_pkg_proto_edge_proto_goTypes,
+		DependencyIndexes: file_pkg_proto_edge_proto_depIdxs,
+		MessageInfos:      file_pkg_proto_edge_proto_msgTypes,
 	}.Build()
-	File_pkg_common_edge_proto = out.File
-	file_pkg_common_edge_proto_goTypes = nil
-	file_pkg_common_edge_proto_depIdxs = nil
+	File_pkg_proto_edge_proto = out.File
+	file_pkg_proto_edge_proto_goTypes = nil
+	file_pkg_proto_edge_proto_depIdxs = nil
 }

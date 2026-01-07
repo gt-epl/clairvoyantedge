@@ -1,4 +1,4 @@
-package clientrunner
+package common
 
 import (
 	"math"

@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package proto;
+option go_package = "github.gatech.edu/cs-epl/clairvoyantedge/pkg/proto";
+
+message ClockUpdateRequest{
+  double newClock = 1;
+}
+
+message ClockUpdateReply{
+  double oldClock = 1;
+}
+
+service ClockService {
+  rpc UpdateClock(ClockUpdateRequest) returns (ClockUpdateReply);
+}
+

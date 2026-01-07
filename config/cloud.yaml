@@ -1,3 +1,7 @@
-address: "0.0.0.0:8192"
+address: "0.0.0.0:60050"
+segmentRetrievalMode: "all2all" # all2all, curRouteNbr, allRouteNbr, local, nocache
+bookKeepingMode: "evictions" # evictions, recent
+redisAddress: "localhost:6379"
 nodeInfoFile: "nodeinfo.csv"
-edgeNetworkType: "all2all" # all2all, curRouteNbr, allRouteNbr
+nodeLocationFile: "node_locations.csv"
+maxConcurrentRoutes: 2

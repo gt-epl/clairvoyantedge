@@ -16,85 +16,6 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
-func areAllClientsDone(clients []*clientrunner.Client, timestamp int64) bool {
-	for _, client := range clients {
-		if !client.IsDone(timestamp) {
-			return false
-		}
-	}
-	return true
-}
-
-func getFilesInDir(dirName string) []string {
-	files, err := os.ReadDir(dirName)
-	if err != nil {
-		panic(err)
-	}
-	fileNames := make([]string, 0)
-	for _, file := range files {
-		fileNames = append(fileNames, file.Name())
-	}
-	rand.Shuffle(len(fileNames), func(i, j int) {
-		fileNames[i], fileNames[j] = fileNames[j], fileNames[i]
-	})
-	return fileNames
-}
-
-func writeLogs(f *os.File, records []string) {
-	for _, record := range records {
-		_, err := f.WriteString(record + "\n")
-		if err != nil {
-			panic(err)
-		}
-	}
-}
-
-var conn *grpc.ClientConn
-
-func initializeClients(cfg *common.ClientConfig) []*clientrunner.Client {
-
-	clients := make([]*clientrunner.Client, 0)
-	var videoId string
-
-	edgeNodes := clientrunner.LoadEdgeNodes(cfg.NodeLocationFile)
-
-	trajectories := getFilesInDir(cfg.TrajectoryDir)
-	if len(trajectories) < cfg.NumUsers {
-		glog.Fatalf("Not enough trajectories found in %s", cfg.TrajectoryDir)
-	}
-
-	var zipf *rand.Zipf
-	if cfg.Distribution == "zipf" {
-		r := rand.New(rand.NewSource(time.Now().UnixNano()))
-		zipf = rand.NewZipf(r, 1.1, 1, uint64(cfg.NumVideos)-1)
-	}
-
-	var err error
-	conn, err = grpc.NewClient(cfg.ServerAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		glog.Fatalf("did not connect to " + cfg.ServerAddr)
-	}
-
-	for i := 0; i < cfg.NumUsers; i++ {
-		video := clientrunner.ParseVideo(cfg.VideoFile, videoId)
-		if cfg.Distribution == "zipf" {
-			videoId = "v" + strconv.Itoa(int(zipf.Uint64()+2))
-		} else {
-			videoId = "v" + strconv.Itoa(rand.Intn(cfg.NumVideos)+2)
-		}
-		trajectory := clientrunner.NewTrajectory(trajectories[i])
-		client := clientrunner.NewClient(
-			cfg.ServerAddr,
-			trajectory,
-			edgeNodes,
-			video,
-			conn,
-			cfg.Duration)
-		clients = append(clients, client)
-	}
-	return clients
-}
-
 func main() {
 
 	defer glog.Flush()
@@ -106,27 +27,29 @@ func main() {
 		glog.Fatalf("Failed to load config: %v", err)
 	}
 
-	clock := clientrunner.NewClock()
+	edgeNodes := common.LoadEdgeNodes(cfg.NodeInfoFile, cfg.NodeLocationFile)
+	nodeAddrs := getAllNodeAddrs(cfg.ServerAddr, edgeNodes)
+	clock := clientrunner.NewClock(nodeAddrs)
 
-	clients := initializeClients(cfg)
+	clients := initializeClients(cfg, edgeNodes)
 	glog.Infof("Created %d clients\n", len(clients))
 
 	// main loop
 	start := time.Now()
 	for {
 		timestamp := clock.AdvanceTime()
-		if timestamp%1000 == 0 {
+		if int(timestamp)%1000 == 0 {
 			glog.Infof("current time = %d\n", timestamp)
 		}
 		wg := new(sync.WaitGroup)
 		for _, client := range clients {
 
-			if client.GetStartTime() < timestamp+100 && !client.IsRegistered() {
+			if client.GetStartTime() < timestamp+float64(100) && !client.IsRegistered() {
 				client.RegisterWithCloud(cfg.ServerAddr, float64(timestamp))
 
-			} else if !client.IsDone(timestamp) && int64(client.GetStartTime()) < timestamp {
+			} else if !client.IsDone(timestamp) && client.GetStartTime() < timestamp {
 				wg.Add(1)
-				go func(timestamp int64, client *clientrunner.Client) {
+				go func(timestamp float64, client *clientrunner.Client) {
 					defer wg.Done()
 					clientTimeAdvanced := false
 					for {
@@ -172,4 +95,89 @@ func main() {
 		writeLogs(contact_f, c.GetContactLogs())
 		writeLogs(util_f, c.GetUtilLogs())
 	}
+}
+
+func getAllNodeAddrs(cloudAddr string, edgeNodes []*common.EdgeNode) []string {
+	addrs := make([]string, 0)
+	addrs = append(addrs, cloudAddr)
+
+	for _, node := range edgeNodes {
+		addrs = append(addrs, node.Address)
+	}
+	return addrs
+}
+
+func areAllClientsDone(clients []*clientrunner.Client, timestamp float64) bool {
+	for _, client := range clients {
+		if !client.IsDone(timestamp) {
+			return false
+		}
+	}
+	return true
+}
+
+func getFilesInDir(dirName string) []string {
+	files, err := os.ReadDir(dirName)
+	if err != nil {
+		panic(err)
+	}
+	fileNames := make([]string, 0)
+	for _, file := range files {
+		fileNames = append(fileNames, file.Name())
+	}
+	rand.Shuffle(len(fileNames), func(i, j int) {
+		fileNames[i], fileNames[j] = fileNames[j], fileNames[i]
+	})
+	return fileNames
+}
+
+func writeLogs(f *os.File, records []string) {
+	for _, record := range records {
+		_, err := f.WriteString(record + "\n")
+		if err != nil {
+			panic(err)
+		}
+	}
+}
+
+var conn *grpc.ClientConn
+
+func initializeClients(cfg *common.ClientRunnerConfig, edgeNodes []*common.EdgeNode) []*clientrunner.Client {
+
+	clients := make([]*clientrunner.Client, 0)
+	var videoId string
+
+	trajectories := getFilesInDir(cfg.TrajectoryDir)
+	if len(trajectories) < cfg.NumUsers {
+		glog.Fatalf("Not enough trajectories found in %s", cfg.TrajectoryDir)
+	}
+
+	var zipf *rand.Zipf
+	if cfg.Distribution == "zipf" {
+		r := rand.New(rand.NewSource(time.Now().UnixNano()))
+		zipf = rand.NewZipf(r, 1.1, 1, uint64(cfg.NumVideos)-1)
+	}
+
+	for i := 0; i < cfg.NumUsers; i++ {
+		video := clientrunner.ParseVideo(cfg.VideoFile, videoId)
+		if cfg.Distribution == "zipf" {
+			videoId = "v" + strconv.Itoa(int(zipf.Uint64()+2))
+		} else {
+			videoId = "v" + strconv.Itoa(rand.Intn(cfg.NumVideos)+2)
+		}
+		trajectory := clientrunner.NewTrajectory(trajectories[i])
+		conn, err := grpc.NewClient(cfg.ServerAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+		if err != nil {
+			glog.Fatalf("did not connect to " + cfg.ServerAddr)
+		}
+		client := clientrunner.NewClient(
+			cfg.ServerAddr,
+			trajectory,
+			edgeNodes,
+			video,
+			conn,
+			cfg.Duration)
+		clients = append(clients, client)
+	}
+	return clients
 }

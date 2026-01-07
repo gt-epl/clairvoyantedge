@@ -2,9 +2,9 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        v5.29.3
-// source: pkg/common/shared.proto
+// source: pkg/proto/shared.proto
 
-package common
+package proto
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -23,7 +23,7 @@ const (
 
 type Route struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	RouteId       int32                  `protobuf:"varint,1,opt,name=route_id,json=routeId,proto3" json:"route_id,omitempty"`
+	RouteId       string                 `protobuf:"bytes,1,opt,name=route_id,json=routeId,proto3" json:"route_id,omitempty"`
 	Points        []*Coordinate          `protobuf:"bytes,2,rep,name=points,proto3" json:"points,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -31,7 +31,7 @@ type Route struct {
 
 func (x *Route) Reset() {
 	*x = Route{}
-	mi := &file_pkg_common_shared_proto_msgTypes[0]
+	mi := &file_pkg_proto_shared_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -43,7 +43,7 @@ func (x *Route) String() string {
 func (*Route) ProtoMessage() {}
 
 func (x *Route) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_shared_proto_msgTypes[0]
+	mi := &file_pkg_proto_shared_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -56,14 +56,14 @@ func (x *Route) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Route.ProtoReflect.Descriptor instead.
 func (*Route) Descriptor() ([]byte, []int) {
-	return file_pkg_common_shared_proto_rawDescGZIP(), []int{0}
+	return file_pkg_proto_shared_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *Route) GetRouteId() int32 {
+func (x *Route) GetRouteId() string {
 	if x != nil {
 		return x.RouteId
 	}
-	return 0
+	return ""
 }
 
 func (x *Route) GetPoints() []*Coordinate {
@@ -79,14 +79,13 @@ type Coordinate struct {
 	Y             float64                `protobuf:"fixed64,2,opt,name=y,proto3" json:"y,omitempty"`
 	Speed         float64                `protobuf:"fixed64,3,opt,name=speed,proto3" json:"speed,omitempty"`
 	Time          float64                `protobuf:"fixed64,4,opt,name=time,proto3" json:"time,omitempty"`
-	Distance      float64                `protobuf:"fixed64,5,opt,name=distance,proto3" json:"distance,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Coordinate) Reset() {
 	*x = Coordinate{}
-	mi := &file_pkg_common_shared_proto_msgTypes[1]
+	mi := &file_pkg_proto_shared_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -98,7 +97,7 @@ func (x *Coordinate) String() string {
 func (*Coordinate) ProtoMessage() {}
 
 func (x *Coordinate) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_shared_proto_msgTypes[1]
+	mi := &file_pkg_proto_shared_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -111,7 +110,7 @@ func (x *Coordinate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Coordinate.ProtoReflect.Descriptor instead.
 func (*Coordinate) Descriptor() ([]byte, []int) {
-	return file_pkg_common_shared_proto_rawDescGZIP(), []int{1}
+	return file_pkg_proto_shared_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Coordinate) GetX() float64 {
@@ -142,25 +141,17 @@ func (x *Coordinate) GetTime() float64 {
 	return 0
 }
 
-func (x *Coordinate) GetDistance() float64 {
-	if x != nil {
-		return x.Distance
-	}
-	return 0
-}
-
 type Segment struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SegmentId     string                 `protobuf:"bytes,1,opt,name=segment_id,json=segmentId,proto3" json:"segment_id,omitempty"`
 	SegmentSize   int32                  `protobuf:"varint,2,opt,name=segment_size,json=segmentSize,proto3" json:"segment_size,omitempty"`
-	SegmentName   string                 `protobuf:"bytes,3,opt,name=segment_name,json=segmentName,proto3" json:"segment_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Segment) Reset() {
 	*x = Segment{}
-	mi := &file_pkg_common_shared_proto_msgTypes[2]
+	mi := &file_pkg_proto_shared_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -172,7 +163,7 @@ func (x *Segment) String() string {
 func (*Segment) ProtoMessage() {}
 
 func (x *Segment) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_shared_proto_msgTypes[2]
+	mi := &file_pkg_proto_shared_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -185,7 +176,7 @@ func (x *Segment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Segment.ProtoReflect.Descriptor instead.
 func (*Segment) Descriptor() ([]byte, []int) {
-	return file_pkg_common_shared_proto_rawDescGZIP(), []int{2}
+	return file_pkg_proto_shared_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Segment) GetSegmentId() string {
@@ -202,54 +193,45 @@ func (x *Segment) GetSegmentSize() int32 {
 	return 0
 }
 
-func (x *Segment) GetSegmentName() string {
-	if x != nil {
-		return x.SegmentName
-	}
-	return ""
-}
+var File_pkg_proto_shared_proto protoreflect.FileDescriptor
 
-var File_pkg_common_shared_proto protoreflect.FileDescriptor
-
-const file_pkg_common_shared_proto_rawDesc = "" +
+const file_pkg_proto_shared_proto_rawDesc = "" +
 	"\n" +
-	"\x17pkg/common/shared.proto\x12\x06common\"N\n" +
+	"\x16pkg/proto/shared.proto\x12\x05proto\"M\n" +
 	"\x05Route\x12\x19\n" +
-	"\broute_id\x18\x01 \x01(\x05R\arouteId\x12*\n" +
-	"\x06points\x18\x02 \x03(\v2\x12.common.CoordinateR\x06points\"n\n" +
+	"\broute_id\x18\x01 \x01(\tR\arouteId\x12)\n" +
+	"\x06points\x18\x02 \x03(\v2\x11.proto.CoordinateR\x06points\"R\n" +
 	"\n" +
 	"Coordinate\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x01R\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x01(\x01R\x01y\x12\x14\n" +
 	"\x05speed\x18\x03 \x01(\x01R\x05speed\x12\x12\n" +
-	"\x04time\x18\x04 \x01(\x01R\x04time\x12\x1a\n" +
-	"\bdistance\x18\x05 \x01(\x01R\bdistance\"n\n" +
+	"\x04time\x18\x04 \x01(\x01R\x04time\"K\n" +
 	"\aSegment\x12\x1d\n" +
 	"\n" +
 	"segment_id\x18\x01 \x01(\tR\tsegmentId\x12!\n" +
-	"\fsegment_size\x18\x02 \x01(\x05R\vsegmentSize\x12!\n" +
-	"\fsegment_name\x18\x03 \x01(\tR\vsegmentNameB5Z3github.gatech.edu/cs-epl/clairvoyantedge/pkg/commonb\x06proto3"
+	"\fsegment_size\x18\x02 \x01(\x05R\vsegmentSizeB4Z2github.gatech.edu/cs-epl/clairvoyantedge/pkg/protob\x06proto3"
 
 var (
-	file_pkg_common_shared_proto_rawDescOnce sync.Once
-	file_pkg_common_shared_proto_rawDescData []byte
+	file_pkg_proto_shared_proto_rawDescOnce sync.Once
+	file_pkg_proto_shared_proto_rawDescData []byte
 )
 
-func file_pkg_common_shared_proto_rawDescGZIP() []byte {
-	file_pkg_common_shared_proto_rawDescOnce.Do(func() {
-		file_pkg_common_shared_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_pkg_common_shared_proto_rawDesc), len(file_pkg_common_shared_proto_rawDesc)))
+func file_pkg_proto_shared_proto_rawDescGZIP() []byte {
+	file_pkg_proto_shared_proto_rawDescOnce.Do(func() {
+		file_pkg_proto_shared_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_pkg_proto_shared_proto_rawDesc), len(file_pkg_proto_shared_proto_rawDesc)))
 	})
-	return file_pkg_common_shared_proto_rawDescData
+	return file_pkg_proto_shared_proto_rawDescData
 }
 
-var file_pkg_common_shared_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
-var file_pkg_common_shared_proto_goTypes = []any{
-	(*Route)(nil),      // 0: common.Route
-	(*Coordinate)(nil), // 1: common.Coordinate
-	(*Segment)(nil),    // 2: common.Segment
+var file_pkg_proto_shared_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_pkg_proto_shared_proto_goTypes = []any{
+	(*Route)(nil),      // 0: proto.Route
+	(*Coordinate)(nil), // 1: proto.Coordinate
+	(*Segment)(nil),    // 2: proto.Segment
 }
-var file_pkg_common_shared_proto_depIdxs = []int32{
-	1, // 0: common.Route.points:type_name -> common.Coordinate
+var file_pkg_proto_shared_proto_depIdxs = []int32{
+	1, // 0: proto.Route.points:type_name -> proto.Coordinate
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
@@ -257,26 +239,26 @@ var file_pkg_common_shared_proto_depIdxs = []int32{
 	0, // [0:1] is the sub-list for field type_name
 }
 
-func init() { file_pkg_common_shared_proto_init() }
-func file_pkg_common_shared_proto_init() {
-	if File_pkg_common_shared_proto != nil {
+func init() { file_pkg_proto_shared_proto_init() }
+func file_pkg_proto_shared_proto_init() {
+	if File_pkg_proto_shared_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pkg_common_shared_proto_rawDesc), len(file_pkg_common_shared_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pkg_proto_shared_proto_rawDesc), len(file_pkg_proto_shared_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
-		GoTypes:           file_pkg_common_shared_proto_goTypes,
-		DependencyIndexes: file_pkg_common_shared_proto_depIdxs,
-		MessageInfos:      file_pkg_common_shared_proto_msgTypes,
+		GoTypes:           file_pkg_proto_shared_proto_goTypes,
+		DependencyIndexes: file_pkg_proto_shared_proto_depIdxs,
+		MessageInfos:      file_pkg_proto_shared_proto_msgTypes,
 	}.Build()
-	File_pkg_common_shared_proto = out.File
-	file_pkg_common_shared_proto_goTypes = nil
-	file_pkg_common_shared_proto_depIdxs = nil
+	File_pkg_proto_shared_proto = out.File
+	file_pkg_proto_shared_proto_goTypes = nil
+	file_pkg_proto_shared_proto_depIdxs = nil
 }

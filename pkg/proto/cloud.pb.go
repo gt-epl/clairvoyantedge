@@ -2,9 +2,9 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        v5.29.3
-// source: pkg/common/cloud.proto
+// source: pkg/proto/cloud.proto
 
-package common
+package proto
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -27,7 +27,6 @@ type CVRequest struct {
 	//
 	//	*CVRequest_Videorequest
 	//	*CVRequest_Misseddeliveryrequest
-	//	*CVRequest_Downloadcompleterequest
 	Request       isCVRequest_Request `protobuf_oneof:"request"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -35,7 +34,7 @@ type CVRequest struct {
 
 func (x *CVRequest) Reset() {
 	*x = CVRequest{}
-	mi := &file_pkg_common_cloud_proto_msgTypes[0]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -47,7 +46,7 @@ func (x *CVRequest) String() string {
 func (*CVRequest) ProtoMessage() {}
 
 func (x *CVRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_cloud_proto_msgTypes[0]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -60,7 +59,7 @@ func (x *CVRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CVRequest.ProtoReflect.Descriptor instead.
 func (*CVRequest) Descriptor() ([]byte, []int) {
-	return file_pkg_common_cloud_proto_rawDescGZIP(), []int{0}
+	return file_pkg_proto_cloud_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *CVRequest) GetRequest() isCVRequest_Request {
@@ -88,15 +87,6 @@ func (x *CVRequest) GetMisseddeliveryrequest() *MissedDeliveryRequest {
 	return nil
 }
 
-func (x *CVRequest) GetDownloadcompleterequest() *DownloadCompleteRequest {
-	if x != nil {
-		if x, ok := x.Request.(*CVRequest_Downloadcompleterequest); ok {
-			return x.Downloadcompleterequest
-		}
-	}
-	return nil
-}
-
 type isCVRequest_Request interface {
 	isCVRequest_Request()
 }
@@ -109,15 +99,9 @@ type CVRequest_Misseddeliveryrequest struct {
 	Misseddeliveryrequest *MissedDeliveryRequest `protobuf:"bytes,2,opt,name=misseddeliveryrequest,proto3,oneof"`
 }
 
-type CVRequest_Downloadcompleterequest struct {
-	Downloadcompleterequest *DownloadCompleteRequest `protobuf:"bytes,3,opt,name=downloadcompleterequest,proto3,oneof"`
-}
-
 func (*CVRequest_Videorequest) isCVRequest_Request() {}
 
 func (*CVRequest_Misseddeliveryrequest) isCVRequest_Request() {}
-
-func (*CVRequest_Downloadcompleterequest) isCVRequest_Request() {}
 
 type CVReply struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -132,7 +116,7 @@ type CVReply struct {
 
 func (x *CVReply) Reset() {
 	*x = CVReply{}
-	mi := &file_pkg_common_cloud_proto_msgTypes[1]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -144,7 +128,7 @@ func (x *CVReply) String() string {
 func (*CVReply) ProtoMessage() {}
 
 func (x *CVReply) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_cloud_proto_msgTypes[1]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -157,7 +141,7 @@ func (x *CVReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CVReply.ProtoReflect.Descriptor instead.
 func (*CVReply) Descriptor() ([]byte, []int) {
-	return file_pkg_common_cloud_proto_rawDescGZIP(), []int{1}
+	return file_pkg_proto_cloud_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *CVReply) GetReply() isCVReply_Reply {
@@ -210,7 +194,7 @@ type StatusReply struct {
 
 func (x *StatusReply) Reset() {
 	*x = StatusReply{}
-	mi := &file_pkg_common_cloud_proto_msgTypes[2]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -222,7 +206,7 @@ func (x *StatusReply) String() string {
 func (*StatusReply) ProtoMessage() {}
 
 func (x *StatusReply) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_cloud_proto_msgTypes[2]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -235,7 +219,7 @@ func (x *StatusReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusReply.ProtoReflect.Descriptor instead.
 func (*StatusReply) Descriptor() ([]byte, []int) {
-	return file_pkg_common_cloud_proto_rawDescGZIP(), []int{2}
+	return file_pkg_proto_cloud_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *StatusReply) GetStatus() string {
@@ -247,7 +231,6 @@ func (x *StatusReply) GetStatus() string {
 
 type VideoReply struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TokenId       int64                  `protobuf:"varint,1,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
 	Urls          []string               `protobuf:"bytes,2,rep,name=urls,proto3" json:"urls,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -255,7 +238,7 @@ type VideoReply struct {
 
 func (x *VideoReply) Reset() {
 	*x = VideoReply{}
-	mi := &file_pkg_common_cloud_proto_msgTypes[3]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -267,7 +250,7 @@ func (x *VideoReply) String() string {
 func (*VideoReply) ProtoMessage() {}
 
 func (x *VideoReply) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_cloud_proto_msgTypes[3]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -280,14 +263,7 @@ func (x *VideoReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VideoReply.ProtoReflect.Descriptor instead.
 func (*VideoReply) Descriptor() ([]byte, []int) {
-	return file_pkg_common_cloud_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *VideoReply) GetTokenId() int64 {
-	if x != nil {
-		return x.TokenId
-	}
-	return 0
+	return file_pkg_proto_cloud_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *VideoReply) GetUrls() []string {
@@ -308,7 +284,7 @@ type VideoRequest struct {
 
 func (x *VideoRequest) Reset() {
 	*x = VideoRequest{}
-	mi := &file_pkg_common_cloud_proto_msgTypes[4]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -320,7 +296,7 @@ func (x *VideoRequest) String() string {
 func (*VideoRequest) ProtoMessage() {}
 
 func (x *VideoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_cloud_proto_msgTypes[4]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -333,7 +309,7 @@ func (x *VideoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VideoRequest.ProtoReflect.Descriptor instead.
 func (*VideoRequest) Descriptor() ([]byte, []int) {
-	return file_pkg_common_cloud_proto_rawDescGZIP(), []int{4}
+	return file_pkg_proto_cloud_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *VideoRequest) GetVideoId() string {
@@ -359,17 +335,17 @@ func (x *VideoRequest) GetTimestamp() int64 {
 
 type MissedDeliveryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TokenId       int64                  `protobuf:"varint,1,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
+	TokenId       string                 `protobuf:"bytes,1,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
 	Segments      []*Segment             `protobuf:"bytes,2,rep,name=segments,proto3" json:"segments,omitempty"`
 	NodeId        string                 `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	Timestamp     int64                  `protobuf:"varint,4,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	VideoId       string                 `protobuf:"bytes,4,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MissedDeliveryRequest) Reset() {
 	*x = MissedDeliveryRequest{}
-	mi := &file_pkg_common_cloud_proto_msgTypes[5]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -381,7 +357,7 @@ func (x *MissedDeliveryRequest) String() string {
 func (*MissedDeliveryRequest) ProtoMessage() {}
 
 func (x *MissedDeliveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_cloud_proto_msgTypes[5]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -394,14 +370,14 @@ func (x *MissedDeliveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MissedDeliveryRequest.ProtoReflect.Descriptor instead.
 func (*MissedDeliveryRequest) Descriptor() ([]byte, []int) {
-	return file_pkg_common_cloud_proto_rawDescGZIP(), []int{5}
+	return file_pkg_proto_cloud_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *MissedDeliveryRequest) GetTokenId() int64 {
+func (x *MissedDeliveryRequest) GetTokenId() string {
 	if x != nil {
 		return x.TokenId
 	}
-	return 0
+	return ""
 }
 
 func (x *MissedDeliveryRequest) GetSegments() []*Segment {
@@ -418,61 +394,9 @@ func (x *MissedDeliveryRequest) GetNodeId() string {
 	return ""
 }
 
-func (x *MissedDeliveryRequest) GetTimestamp() int64 {
+func (x *MissedDeliveryRequest) GetVideoId() string {
 	if x != nil {
-		return x.Timestamp
-	}
-	return 0
-}
-
-type DownloadCompleteRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SegmentIds    []string               `protobuf:"bytes,1,rep,name=segment_ids,json=segmentIds,proto3" json:"segment_ids,omitempty"`
-	NodeId        string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DownloadCompleteRequest) Reset() {
-	*x = DownloadCompleteRequest{}
-	mi := &file_pkg_common_cloud_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DownloadCompleteRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DownloadCompleteRequest) ProtoMessage() {}
-
-func (x *DownloadCompleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_cloud_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DownloadCompleteRequest.ProtoReflect.Descriptor instead.
-func (*DownloadCompleteRequest) Descriptor() ([]byte, []int) {
-	return file_pkg_common_cloud_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *DownloadCompleteRequest) GetSegmentIds() []string {
-	if x != nil {
-		return x.SegmentIds
-	}
-	return nil
-}
-
-func (x *DownloadCompleteRequest) GetNodeId() string {
-	if x != nil {
-		return x.NodeId
+		return x.VideoId
 	}
 	return ""
 }
@@ -487,7 +411,7 @@ type ModelUpdateRequest struct {
 
 func (x *ModelUpdateRequest) Reset() {
 	*x = ModelUpdateRequest{}
-	mi := &file_pkg_common_cloud_proto_msgTypes[7]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -499,7 +423,7 @@ func (x *ModelUpdateRequest) String() string {
 func (*ModelUpdateRequest) ProtoMessage() {}
 
 func (x *ModelUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_cloud_proto_msgTypes[7]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -512,7 +436,7 @@ func (x *ModelUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelUpdateRequest.ProtoReflect.Descriptor instead.
 func (*ModelUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_pkg_common_cloud_proto_rawDescGZIP(), []int{7}
+	return file_pkg_proto_cloud_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ModelUpdateRequest) GetNodeId() string {
@@ -538,7 +462,7 @@ type ModelUpdateReply struct {
 
 func (x *ModelUpdateReply) Reset() {
 	*x = ModelUpdateReply{}
-	mi := &file_pkg_common_cloud_proto_msgTypes[8]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -550,7 +474,7 @@ func (x *ModelUpdateReply) String() string {
 func (*ModelUpdateReply) ProtoMessage() {}
 
 func (x *ModelUpdateReply) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_cloud_proto_msgTypes[8]
+	mi := &file_pkg_proto_cloud_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -563,7 +487,7 @@ func (x *ModelUpdateReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelUpdateReply.ProtoReflect.Descriptor instead.
 func (*ModelUpdateReply) Descriptor() ([]byte, []int) {
-	return file_pkg_common_cloud_proto_rawDescGZIP(), []int{8}
+	return file_pkg_proto_cloud_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ModelUpdateReply) GetStatus() string {
@@ -573,114 +497,105 @@ func (x *ModelUpdateReply) GetStatus() string {
 	return ""
 }
 
-var File_pkg_common_cloud_proto protoreflect.FileDescriptor
+var File_pkg_proto_cloud_proto protoreflect.FileDescriptor
 
-const file_pkg_common_cloud_proto_rawDesc = "" +
+const file_pkg_proto_cloud_proto_rawDesc = "" +
 	"\n" +
-	"\x16pkg/common/cloud.proto\x12\x06common\x1a\x17pkg/common/shared.proto\"\x86\x02\n" +
-	"\tCVRequest\x12:\n" +
-	"\fvideorequest\x18\x01 \x01(\v2\x14.common.VideoRequestH\x00R\fvideorequest\x12U\n" +
-	"\x15misseddeliveryrequest\x18\x02 \x01(\v2\x1d.common.MissedDeliveryRequestH\x00R\x15misseddeliveryrequest\x12[\n" +
-	"\x17downloadcompleterequest\x18\x03 \x01(\v2\x1f.common.DownloadCompleteRequestH\x00R\x17downloadcompleterequestB\t\n" +
-	"\arequest\"w\n" +
-	"\aCVReply\x124\n" +
+	"\x15pkg/proto/cloud.proto\x12\x05proto\x1a\x16pkg/proto/shared.proto\"\xa7\x01\n" +
+	"\tCVRequest\x129\n" +
+	"\fvideorequest\x18\x01 \x01(\v2\x13.proto.VideoRequestH\x00R\fvideorequest\x12T\n" +
+	"\x15misseddeliveryrequest\x18\x02 \x01(\v2\x1c.proto.MissedDeliveryRequestH\x00R\x15misseddeliveryrequestB\t\n" +
+	"\arequest\"u\n" +
+	"\aCVReply\x123\n" +
 	"\n" +
-	"videoreply\x18\x01 \x01(\v2\x12.common.VideoReplyH\x00R\n" +
-	"videoreply\x12-\n" +
-	"\x06status\x18\x02 \x01(\v2\x13.common.StatusReplyH\x00R\x06statusB\a\n" +
+	"videoreply\x18\x01 \x01(\v2\x11.proto.VideoReplyH\x00R\n" +
+	"videoreply\x12,\n" +
+	"\x06status\x18\x02 \x01(\v2\x12.proto.StatusReplyH\x00R\x06statusB\a\n" +
 	"\x05reply\"%\n" +
 	"\vStatusReply\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06status\";\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\" \n" +
 	"\n" +
-	"VideoReply\x12\x19\n" +
-	"\btoken_id\x18\x01 \x01(\x03R\atokenId\x12\x12\n" +
-	"\x04urls\x18\x02 \x03(\tR\x04urls\"l\n" +
+	"VideoReply\x12\x12\n" +
+	"\x04urls\x18\x02 \x03(\tR\x04urls\"k\n" +
 	"\fVideoRequest\x12\x19\n" +
-	"\bvideo_id\x18\x01 \x01(\tR\avideoId\x12#\n" +
-	"\x05route\x18\x02 \x01(\v2\r.common.RouteR\x05route\x12\x1c\n" +
-	"\ttimestamp\x18\x03 \x01(\x03R\ttimestamp\"\x96\x01\n" +
+	"\bvideo_id\x18\x01 \x01(\tR\avideoId\x12\"\n" +
+	"\x05route\x18\x02 \x01(\v2\f.proto.RouteR\x05route\x12\x1c\n" +
+	"\ttimestamp\x18\x03 \x01(\x03R\ttimestamp\"\x92\x01\n" +
 	"\x15MissedDeliveryRequest\x12\x19\n" +
-	"\btoken_id\x18\x01 \x01(\x03R\atokenId\x12+\n" +
-	"\bsegments\x18\x02 \x03(\v2\x0f.common.SegmentR\bsegments\x12\x17\n" +
-	"\anode_id\x18\x03 \x01(\tR\x06nodeId\x12\x1c\n" +
-	"\ttimestamp\x18\x04 \x01(\x03R\ttimestamp\"S\n" +
-	"\x17DownloadCompleteRequest\x12\x1f\n" +
-	"\vsegment_ids\x18\x01 \x03(\tR\n" +
-	"segmentIds\x12\x17\n" +
-	"\anode_id\x18\x02 \x01(\tR\x06nodeId\"\xa4\x01\n" +
+	"\btoken_id\x18\x01 \x01(\tR\atokenId\x12*\n" +
+	"\bsegments\x18\x02 \x03(\v2\x0e.proto.SegmentR\bsegments\x12\x17\n" +
+	"\anode_id\x18\x03 \x01(\tR\x06nodeId\x12\x19\n" +
+	"\bvideo_id\x18\x04 \x01(\tR\avideoId\"\xa3\x01\n" +
 	"\x12ModelUpdateRequest\x12\x17\n" +
-	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12;\n" +
-	"\x05model\x18\x02 \x03(\v2%.common.ModelUpdateRequest.ModelEntryR\x05model\x1a8\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12:\n" +
+	"\x05model\x18\x02 \x03(\v2$.proto.ModelUpdateRequest.ModelEntryR\x05model\x1a8\n" +
 	"\n" +
 	"ModelEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x03R\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"*\n" +
 	"\x10ModelUpdateReply\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06status2A\n" +
-	"\bCVServer\x125\n" +
-	"\x0fHandleCVRequest\x12\x11.common.CVRequest\x1a\x0f.common.CVReply2W\n" +
-	"\x10MonitoringServer\x12C\n" +
-	"\vUpdateModel\x12\x1a.common.ModelUpdateRequest\x1a\x18.common.ModelUpdateReplyB5Z3github.gatech.edu/cs-epl/clairvoyantedge/pkg/commonb\x06proto3"
+	"\x06status\x18\x01 \x01(\tR\x06status2@\n" +
+	"\tCVService\x123\n" +
+	"\x0fHandleCVRequest\x12\x10.proto.CVRequest\x1a\x0e.proto.CVReply2U\n" +
+	"\x10MonitoringServer\x12A\n" +
+	"\vUpdateModel\x12\x19.proto.ModelUpdateRequest\x1a\x17.proto.ModelUpdateReplyB4Z2github.gatech.edu/cs-epl/clairvoyantedge/pkg/protob\x06proto3"
 
 var (
-	file_pkg_common_cloud_proto_rawDescOnce sync.Once
-	file_pkg_common_cloud_proto_rawDescData []byte
+	file_pkg_proto_cloud_proto_rawDescOnce sync.Once
+	file_pkg_proto_cloud_proto_rawDescData []byte
 )
 
-func file_pkg_common_cloud_proto_rawDescGZIP() []byte {
-	file_pkg_common_cloud_proto_rawDescOnce.Do(func() {
-		file_pkg_common_cloud_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_pkg_common_cloud_proto_rawDesc), len(file_pkg_common_cloud_proto_rawDesc)))
+func file_pkg_proto_cloud_proto_rawDescGZIP() []byte {
+	file_pkg_proto_cloud_proto_rawDescOnce.Do(func() {
+		file_pkg_proto_cloud_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_pkg_proto_cloud_proto_rawDesc), len(file_pkg_proto_cloud_proto_rawDesc)))
 	})
-	return file_pkg_common_cloud_proto_rawDescData
+	return file_pkg_proto_cloud_proto_rawDescData
 }
 
-var file_pkg_common_cloud_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
-var file_pkg_common_cloud_proto_goTypes = []any{
-	(*CVRequest)(nil),               // 0: common.CVRequest
-	(*CVReply)(nil),                 // 1: common.CVReply
-	(*StatusReply)(nil),             // 2: common.StatusReply
-	(*VideoReply)(nil),              // 3: common.VideoReply
-	(*VideoRequest)(nil),            // 4: common.VideoRequest
-	(*MissedDeliveryRequest)(nil),   // 5: common.MissedDeliveryRequest
-	(*DownloadCompleteRequest)(nil), // 6: common.DownloadCompleteRequest
-	(*ModelUpdateRequest)(nil),      // 7: common.ModelUpdateRequest
-	(*ModelUpdateReply)(nil),        // 8: common.ModelUpdateReply
-	nil,                             // 9: common.ModelUpdateRequest.ModelEntry
-	(*Route)(nil),                   // 10: common.Route
-	(*Segment)(nil),                 // 11: common.Segment
+var file_pkg_proto_cloud_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_pkg_proto_cloud_proto_goTypes = []any{
+	(*CVRequest)(nil),             // 0: proto.CVRequest
+	(*CVReply)(nil),               // 1: proto.CVReply
+	(*StatusReply)(nil),           // 2: proto.StatusReply
+	(*VideoReply)(nil),            // 3: proto.VideoReply
+	(*VideoRequest)(nil),          // 4: proto.VideoRequest
+	(*MissedDeliveryRequest)(nil), // 5: proto.MissedDeliveryRequest
+	(*ModelUpdateRequest)(nil),    // 6: proto.ModelUpdateRequest
+	(*ModelUpdateReply)(nil),      // 7: proto.ModelUpdateReply
+	nil,                           // 8: proto.ModelUpdateRequest.ModelEntry
+	(*Route)(nil),                 // 9: proto.Route
+	(*Segment)(nil),               // 10: proto.Segment
 }
-var file_pkg_common_cloud_proto_depIdxs = []int32{
-	4,  // 0: common.CVRequest.videorequest:type_name -> common.VideoRequest
-	5,  // 1: common.CVRequest.misseddeliveryrequest:type_name -> common.MissedDeliveryRequest
-	6,  // 2: common.CVRequest.downloadcompleterequest:type_name -> common.DownloadCompleteRequest
-	3,  // 3: common.CVReply.videoreply:type_name -> common.VideoReply
-	2,  // 4: common.CVReply.status:type_name -> common.StatusReply
-	10, // 5: common.VideoRequest.route:type_name -> common.Route
-	11, // 6: common.MissedDeliveryRequest.segments:type_name -> common.Segment
-	9,  // 7: common.ModelUpdateRequest.model:type_name -> common.ModelUpdateRequest.ModelEntry
-	0,  // 8: common.CVServer.HandleCVRequest:input_type -> common.CVRequest
-	7,  // 9: common.MonitoringServer.UpdateModel:input_type -> common.ModelUpdateRequest
-	1,  // 10: common.CVServer.HandleCVRequest:output_type -> common.CVReply
-	8,  // 11: common.MonitoringServer.UpdateModel:output_type -> common.ModelUpdateReply
-	10, // [10:12] is the sub-list for method output_type
-	8,  // [8:10] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+var file_pkg_proto_cloud_proto_depIdxs = []int32{
+	4,  // 0: proto.CVRequest.videorequest:type_name -> proto.VideoRequest
+	5,  // 1: proto.CVRequest.misseddeliveryrequest:type_name -> proto.MissedDeliveryRequest
+	3,  // 2: proto.CVReply.videoreply:type_name -> proto.VideoReply
+	2,  // 3: proto.CVReply.status:type_name -> proto.StatusReply
+	9,  // 4: proto.VideoRequest.route:type_name -> proto.Route
+	10, // 5: proto.MissedDeliveryRequest.segments:type_name -> proto.Segment
+	8,  // 6: proto.ModelUpdateRequest.model:type_name -> proto.ModelUpdateRequest.ModelEntry
+	0,  // 7: proto.CVService.HandleCVRequest:input_type -> proto.CVRequest
+	6,  // 8: proto.MonitoringServer.UpdateModel:input_type -> proto.ModelUpdateRequest
+	1,  // 9: proto.CVService.HandleCVRequest:output_type -> proto.CVReply
+	7,  // 10: proto.MonitoringServer.UpdateModel:output_type -> proto.ModelUpdateReply
+	9,  // [9:11] is the sub-list for method output_type
+	7,  // [7:9] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
-func init() { file_pkg_common_cloud_proto_init() }
-func file_pkg_common_cloud_proto_init() {
-	if File_pkg_common_cloud_proto != nil {
+func init() { file_pkg_proto_cloud_proto_init() }
+func file_pkg_proto_cloud_proto_init() {
+	if File_pkg_proto_cloud_proto != nil {
 		return
 	}
-	file_pkg_common_shared_proto_init()
-	file_pkg_common_cloud_proto_msgTypes[0].OneofWrappers = []any{
+	file_pkg_proto_shared_proto_init()
+	file_pkg_proto_cloud_proto_msgTypes[0].OneofWrappers = []any{
 		(*CVRequest_Videorequest)(nil),
 		(*CVRequest_Misseddeliveryrequest)(nil),
-		(*CVRequest_Downloadcompleterequest)(nil),
 	}
-	file_pkg_common_cloud_proto_msgTypes[1].OneofWrappers = []any{
+	file_pkg_proto_cloud_proto_msgTypes[1].OneofWrappers = []any{
 		(*CVReply_Videoreply)(nil),
 		(*CVReply_Status)(nil),
 	}
@@ -688,17 +603,17 @@ func file_pkg_common_cloud_proto_init() {
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pkg_common_cloud_proto_rawDesc), len(file_pkg_common_cloud_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pkg_proto_cloud_proto_rawDesc), len(file_pkg_proto_cloud_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   2,
 		},
-		GoTypes:           file_pkg_common_cloud_proto_goTypes,
-		DependencyIndexes: file_pkg_common_cloud_proto_depIdxs,
-		MessageInfos:      file_pkg_common_cloud_proto_msgTypes,
+		GoTypes:           file_pkg_proto_cloud_proto_goTypes,
+		DependencyIndexes: file_pkg_proto_cloud_proto_depIdxs,
+		MessageInfos:      file_pkg_proto_cloud_proto_msgTypes,
 	}.Build()
-	File_pkg_common_cloud_proto = out.File
-	file_pkg_common_cloud_proto_goTypes = nil
-	file_pkg_common_cloud_proto_depIdxs = nil
+	File_pkg_proto_cloud_proto = out.File
+	file_pkg_proto_cloud_proto_goTypes = nil
+	file_pkg_proto_cloud_proto_depIdxs = nil
 }

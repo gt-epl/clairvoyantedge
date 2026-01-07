@@ -2,9 +2,9 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.0
 // - protoc             v5.29.3
-// source: pkg/common/edge.proto
+// source: pkg/proto/edge.proto
 
-package common
+package proto
 
 import (
 	context "context"
@@ -19,8 +19,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	EdgeServer_HandleDownloadRequest_FullMethodName = "/common.EdgeServer/HandleDownloadRequest"
-	EdgeServer_GetSegment_FullMethodName            = "/common.EdgeServer/getSegment"
+	EdgeServer_HandleDownloadRequest_FullMethodName = "/proto.EdgeServer/HandleDownloadRequest"
+	EdgeServer_GetSegment_FullMethodName            = "/proto.EdgeServer/getSegment"
 )
 
 // EdgeServerClient is the client API for EdgeServer service.
@@ -142,7 +142,7 @@ func _EdgeServer_GetSegment_Handler(srv interface{}, ctx context.Context, dec fu
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var EdgeServer_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "common.EdgeServer",
+	ServiceName: "proto.EdgeServer",
 	HandlerType: (*EdgeServerServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
@@ -155,5 +155,5 @@ var EdgeServer_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "pkg/common/edge.proto",
+	Metadata: "pkg/proto/edge.proto",
 }

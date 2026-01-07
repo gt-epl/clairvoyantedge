@@ -2,9 +2,9 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        v5.29.3
-// source: pkg/common/clock.proto
+// source: pkg/proto/clock.proto
 
-package common
+package proto
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -23,14 +23,14 @@ const (
 
 type ClockUpdateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	NewClock      int64                  `protobuf:"varint,1,opt,name=newClock,proto3" json:"newClock,omitempty"`
+	NewClock      float64                `protobuf:"fixed64,1,opt,name=newClock,proto3" json:"newClock,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ClockUpdateRequest) Reset() {
 	*x = ClockUpdateRequest{}
-	mi := &file_pkg_common_clock_proto_msgTypes[0]
+	mi := &file_pkg_proto_clock_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -42,7 +42,7 @@ func (x *ClockUpdateRequest) String() string {
 func (*ClockUpdateRequest) ProtoMessage() {}
 
 func (x *ClockUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_clock_proto_msgTypes[0]
+	mi := &file_pkg_proto_clock_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -55,10 +55,10 @@ func (x *ClockUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClockUpdateRequest.ProtoReflect.Descriptor instead.
 func (*ClockUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_pkg_common_clock_proto_rawDescGZIP(), []int{0}
+	return file_pkg_proto_clock_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *ClockUpdateRequest) GetNewClock() int64 {
+func (x *ClockUpdateRequest) GetNewClock() float64 {
 	if x != nil {
 		return x.NewClock
 	}
@@ -67,14 +67,14 @@ func (x *ClockUpdateRequest) GetNewClock() int64 {
 
 type ClockUpdateReply struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	OldClock      int64                  `protobuf:"varint,1,opt,name=oldClock,proto3" json:"oldClock,omitempty"`
+	OldClock      float64                `protobuf:"fixed64,1,opt,name=oldClock,proto3" json:"oldClock,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ClockUpdateReply) Reset() {
 	*x = ClockUpdateReply{}
-	mi := &file_pkg_common_clock_proto_msgTypes[1]
+	mi := &file_pkg_proto_clock_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -86,7 +86,7 @@ func (x *ClockUpdateReply) String() string {
 func (*ClockUpdateReply) ProtoMessage() {}
 
 func (x *ClockUpdateReply) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_common_clock_proto_msgTypes[1]
+	mi := &file_pkg_proto_clock_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -99,48 +99,48 @@ func (x *ClockUpdateReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClockUpdateReply.ProtoReflect.Descriptor instead.
 func (*ClockUpdateReply) Descriptor() ([]byte, []int) {
-	return file_pkg_common_clock_proto_rawDescGZIP(), []int{1}
+	return file_pkg_proto_clock_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *ClockUpdateReply) GetOldClock() int64 {
+func (x *ClockUpdateReply) GetOldClock() float64 {
 	if x != nil {
 		return x.OldClock
 	}
 	return 0
 }
 
-var File_pkg_common_clock_proto protoreflect.FileDescriptor
+var File_pkg_proto_clock_proto protoreflect.FileDescriptor
 
-const file_pkg_common_clock_proto_rawDesc = "" +
+const file_pkg_proto_clock_proto_rawDesc = "" +
 	"\n" +
-	"\x16pkg/common/clock.proto\x12\x06common\"0\n" +
+	"\x15pkg/proto/clock.proto\x12\x05proto\"0\n" +
 	"\x12ClockUpdateRequest\x12\x1a\n" +
-	"\bnewClock\x18\x01 \x01(\x03R\bnewClock\".\n" +
+	"\bnewClock\x18\x01 \x01(\x01R\bnewClock\".\n" +
 	"\x10ClockUpdateReply\x12\x1a\n" +
-	"\boldClock\x18\x01 \x01(\x03R\boldClock2R\n" +
-	"\vClockServer\x12C\n" +
-	"\vUpdateClock\x12\x1a.common.ClockUpdateRequest\x1a\x18.common.ClockUpdateReplyB5Z3github.gatech.edu/cs-epl/clairvoyantedge/pkg/commonb\x06proto3"
+	"\boldClock\x18\x01 \x01(\x01R\boldClock2Q\n" +
+	"\fClockService\x12A\n" +
+	"\vUpdateClock\x12\x19.proto.ClockUpdateRequest\x1a\x17.proto.ClockUpdateReplyB4Z2github.gatech.edu/cs-epl/clairvoyantedge/pkg/protob\x06proto3"
 
 var (
-	file_pkg_common_clock_proto_rawDescOnce sync.Once
-	file_pkg_common_clock_proto_rawDescData []byte
+	file_pkg_proto_clock_proto_rawDescOnce sync.Once
+	file_pkg_proto_clock_proto_rawDescData []byte
 )
 
-func file_pkg_common_clock_proto_rawDescGZIP() []byte {
-	file_pkg_common_clock_proto_rawDescOnce.Do(func() {
-		file_pkg_common_clock_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_pkg_common_clock_proto_rawDesc), len(file_pkg_common_clock_proto_rawDesc)))
+func file_pkg_proto_clock_proto_rawDescGZIP() []byte {
+	file_pkg_proto_clock_proto_rawDescOnce.Do(func() {
+		file_pkg_proto_clock_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_pkg_proto_clock_proto_rawDesc), len(file_pkg_proto_clock_proto_rawDesc)))
 	})
-	return file_pkg_common_clock_proto_rawDescData
+	return file_pkg_proto_clock_proto_rawDescData
 }
 
-var file_pkg_common_clock_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
-var file_pkg_common_clock_proto_goTypes = []any{
-	(*ClockUpdateRequest)(nil), // 0: common.ClockUpdateRequest
-	(*ClockUpdateReply)(nil),   // 1: common.ClockUpdateReply
+var file_pkg_proto_clock_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_pkg_proto_clock_proto_goTypes = []any{
+	(*ClockUpdateRequest)(nil), // 0: proto.ClockUpdateRequest
+	(*ClockUpdateReply)(nil),   // 1: proto.ClockUpdateReply
 }
-var file_pkg_common_clock_proto_depIdxs = []int32{
-	0, // 0: common.ClockServer.UpdateClock:input_type -> common.ClockUpdateRequest
-	1, // 1: common.ClockServer.UpdateClock:output_type -> common.ClockUpdateReply
+var file_pkg_proto_clock_proto_depIdxs = []int32{
+	0, // 0: proto.ClockService.UpdateClock:input_type -> proto.ClockUpdateRequest
+	1, // 1: proto.ClockService.UpdateClock:output_type -> proto.ClockUpdateReply
 	1, // [1:2] is the sub-list for method output_type
 	0, // [0:1] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
@@ -148,26 +148,26 @@ var file_pkg_common_clock_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for field type_name
 }
 
-func init() { file_pkg_common_clock_proto_init() }
-func file_pkg_common_clock_proto_init() {
-	if File_pkg_common_clock_proto != nil {
+func init() { file_pkg_proto_clock_proto_init() }
+func file_pkg_proto_clock_proto_init() {
+	if File_pkg_proto_clock_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pkg_common_clock_proto_rawDesc), len(file_pkg_common_clock_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pkg_proto_clock_proto_rawDesc), len(file_pkg_proto_clock_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_pkg_common_clock_proto_goTypes,
-		DependencyIndexes: file_pkg_common_clock_proto_depIdxs,
-		MessageInfos:      file_pkg_common_clock_proto_msgTypes,
+		GoTypes:           file_pkg_proto_clock_proto_goTypes,
+		DependencyIndexes: file_pkg_proto_clock_proto_depIdxs,
+		MessageInfos:      file_pkg_proto_clock_proto_msgTypes,
 	}.Build()
-	File_pkg_common_clock_proto = out.File
-	file_pkg_common_clock_proto_goTypes = nil
-	file_pkg_common_clock_proto_depIdxs = nil
+	File_pkg_proto_clock_proto = out.File
+	file_pkg_proto_clock_proto_goTypes = nil
+	file_pkg_proto_clock_proto_depIdxs = nil
 }

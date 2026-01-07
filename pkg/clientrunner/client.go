@@ -9,6 +9,7 @@ import (
 
 	"github.com/golang/glog"
 	"github.gatech.edu/cs-epl/clairvoyantedge/pkg/common"
+	"github.gatech.edu/cs-epl/clairvoyantedge/pkg/proto"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -16,15 +17,15 @@ import (
 type Client struct {
 	serverAddr string
 	trajectory *Trajectory
-	nodes      []*EdgeNode
+	nodes      []*common.EdgeNode
 	video      Video //video id is also client id
 	id         string
 	buffer     Buffer
-	scvClient  common.CVServerClient
-	token      int64 // token id assigned by cloud for a video request
+	scvClient  proto.CVServiceClient //connects to cloud service
+	token      int64                 // token id assigned by cloud for a video request
 	dlInfo     *CurrentDownloadInfo
 	stats      *DlStats
-	duration   int64
+	duration   float64
 }
 
 /*
@@ -37,13 +38,13 @@ type Buffer struct {
 }
 
 /* Constructors */
-func NewClient(serverAddr string, trajectory *Trajectory, nodes []*EdgeNode, video Video, conn *grpc.ClientConn, duration int64) *Client {
+func NewClient(serverAddr string, trajectory *Trajectory, nodes []*common.EdgeNode, video Video, conn *grpc.ClientConn, duration float64) *Client {
 	return &Client{serverAddr: serverAddr,
 		trajectory: trajectory,
 		nodes:      nodes,
 		video:      video,
-		id:         video.videoId,
-		scvClient:  common.NewCVServerClient(conn),
+		id:         trajectory.id,
+		scvClient:  proto.NewCVServiceClient(conn),
 		duration:   duration,
 		dlInfo: &CurrentDownloadInfo{
 			availableBits:         0,
@@ -71,11 +72,11 @@ func NewClient(serverAddr string, trajectory *Trajectory, nodes []*EdgeNode, vid
 
 /* Public Methods */
 
-func (client *Client) GetStartTime() int64 {
-	return int64(client.trajectory.points[0].timestamp)
+func (client *Client) GetStartTime() float64 {
+	return client.trajectory.points[0].Timestamp
 }
 
-func (client *Client) IsDone(timestamp int64) bool {
+func (client *Client) IsDone(timestamp float64) bool {
 
 	total := len(client.buffer.allUrls)
 	completed := len(client.buffer.completedUrls)
@@ -88,12 +89,12 @@ func (client *Client) IsRegistered() bool {
 	return len(client.buffer.allUrls) > 0
 }
 
-func (client *Client) Step(timestamp int64) bool {
+func (client *Client) Step(timestamp float64) bool {
 	hasClientTimeAdvanced := client.move()
 	if client.trajectory.HasEnded() {
 		if client.dlInfo.lastConnectedEdgeNode != nil { // still connected to edge node
 			//lastBw := client.GetEdgeBandwidth(*(client.dlInfo.lastConnectedEdgeNode), client.dlInfo.lastEdgeNodeDistance)
-			glog.Infof("Client %s about to stop. Will finish edge actions with node %s\n", client.id, client.dlInfo.lastConnectedEdgeNode.id)
+			glog.Infof("Client %s about to stop. Will finish edge actions with node %s\n", client.id, client.dlInfo.lastConnectedEdgeNode.ID)
 			client.makeEdgeRequest(client.dlInfo.lastConnectedEdgeNode)
 			client.dlInfo.lastConnectedEdgeNode = nil
 		}
@@ -101,7 +102,7 @@ func (client *Client) Step(timestamp int64) bool {
 	}
 
 	// get nearest edge node it can connect to within 40 meters.
-	edgeNode, distance := GetNearestEdgeNode(client.nodes, client.trajectory.points[client.trajectory.curIdx])
+	edgeNode, distance := common.GetNearestEdgeNode(client.nodes, client.trajectory.points[client.trajectory.curIdx])
 	bw := 4e7 // LTE b/w 40Mbps
 	if distance < 40 /*metres*/ {
 		bw = edgeNode.GetDownloadSpeedAtDistance(int(distance))
@@ -118,11 +119,11 @@ func (client *Client) Step(timestamp int64) bool {
 		// client can no longer connect to any edge node to download data.
 
 		if client.dlInfo.lastConnectedEdgeNode != nil {
-			glog.Infof("Client %s lost contact with %s. Update dl bytes\n", client.id, client.dlInfo.lastConnectedEdgeNode.id)
+			glog.Infof("Client %s lost contact with %s. Update dl bytes\n", client.id, client.dlInfo.lastConnectedEdgeNode.ID)
 			bits := int64(0)
 			contactTime := timestamp - client.dlInfo.timeOfLastContact
 			if contactTime > 0 {
-				bits = int64(lastBw) * contactTime
+				bits = int64(lastBw * contactTime)
 			}
 			client.dlInfo.availableBits += bits
 			client.makeEdgeRequest(client.dlInfo.lastConnectedEdgeNode)
@@ -168,24 +169,24 @@ func (client *Client) Step(timestamp int64) bool {
 	} else {
 		if client.dlInfo.lastConnectedEdgeNode == nil {
 			// no prior edge history so just set contact to current node
-			glog.Infof("New request, will just set contact with node %s\n", edgeNode.id)
+			glog.Infof("New request, will just set contact with node %s\n", edgeNode.ID)
 			client.dlInfo.availableBits = 0
 			client.dlInfo.startContact = timestamp
 			client.dlInfo.endContact = timestamp
 			client.dlInfo.timeOfLastContact = timestamp
 			client.dlInfo.lastEdgeNodeDistance = distance
 			client.dlInfo.lastConnectedEdgeNode = edgeNode
-			dlLog := DlLog{timestamp: timestamp, edgeNode: client.dlInfo.lastConnectedEdgeNode.id, bytes: 0}
+			dlLog := DlLog{timestamp: timestamp, edgeNode: client.dlInfo.lastConnectedEdgeNode.ID, bytes: 0}
 			client.dlInfo.tentativeLogs = append(client.dlInfo.tentativeLogs, dlLog)
 
-		} else if client.dlInfo.lastConnectedEdgeNode.id != edgeNode.id {
+		} else if client.dlInfo.lastConnectedEdgeNode.ID != edgeNode.ID {
 			// contact with a different edge node
-			glog.Infof("Client %s changing contact from %s to %s\n", client.id, client.dlInfo.lastConnectedEdgeNode.id, edgeNode.id)
+			glog.Infof("Client %s changing contact from %s to %s\n", client.id, client.dlInfo.lastConnectedEdgeNode.ID, edgeNode.ID)
 			client.dlInfo.endContact = timestamp
 			contactTime := timestamp - client.dlInfo.timeOfLastContact
 			bits := int64(0)
 			if contactTime > 0 {
-				bits = int64(bw) * contactTime
+				bits = int64(bw * contactTime)
 			}
 			client.dlInfo.availableBits += bits
 			client.makeEdgeRequest(client.dlInfo.lastConnectedEdgeNode)
@@ -204,19 +205,19 @@ func (client *Client) Step(timestamp int64) bool {
 				contactTime := timestamp - client.dlInfo.timeOfLastContact
 				bits := int64(0)
 				if contactTime > 0 {
-					bits = int64(bw) * contactTime
+					bits = int64(bw * contactTime)
 				}
 				client.dlInfo.availableBits += bits
 				client.dlInfo.lastEdgeNodeDistance = distance
 				client.dlInfo.timeOfLastContact = timestamp
 				client.dlInfo.endContact = timestamp
-				dlLog := DlLog{timestamp: timestamp, edgeNode: client.dlInfo.lastConnectedEdgeNode.id, bytes: bits / 8}
+				dlLog := DlLog{timestamp: timestamp, edgeNode: client.dlInfo.lastConnectedEdgeNode.ID, bytes: bits / 8}
 				client.dlInfo.tentativeLogs = append(client.dlInfo.tentativeLogs, dlLog)
 			}
 		}
 	}
 
-	if float64(timestamp) > client.trajectory.points[0].timestamp && hasClientTimeAdvanced {
+	if float64(timestamp) > client.trajectory.points[0].Timestamp && hasClientTimeAdvanced {
 		// video playback advances when simulation time is upto date with client and client's time has advanced.
 		client.buffer.playback += 1
 	}
@@ -225,13 +226,13 @@ func (client *Client) Step(timestamp int64) bool {
 
 func (client *Client) RegisterWithCloud(serverAddr string, startTime float64) {
 
-	points := make([]*common.Coordinate, 0)
+	points := make([]*proto.Coordinate, 0)
 	for _, p := range client.trajectory.points {
-		points = append(points, &common.Coordinate{X: p.lat, Y: p.lon, Speed: p.speed, Time: p.timestamp})
+		points = append(points, &proto.Coordinate{X: p.Lat, Y: p.Lon, Speed: p.Speed, Time: p.Timestamp})
 	}
-	route := &common.Route{Points: points}
-	req := common.VideoRequest{VideoId: client.video.videoId, Route: route, Timestamp: int64(startTime)}
-	cvreq := &common.CVRequest{Request: &common.CVRequest_Videorequest{Videorequest: &req}}
+	route := &proto.Route{Points: points, RouteId: client.trajectory.id}
+	req := proto.VideoRequest{VideoId: client.video.videoId, Route: route, Timestamp: int64(startTime)}
+	cvreq := &proto.CVRequest{Request: &proto.CVRequest_Videorequest{Videorequest: &req}}
 
 	glog.Infof("cvrequest: cloud: %s | video: %s | timestamp: %d", serverAddr, client.video.videoId, startTime)
 
@@ -243,7 +244,6 @@ func (client *Client) RegisterWithCloud(serverAddr string, startTime float64) {
 	} else {
 		if resp.GetVideoreply() != nil {
 			client.buffer.allUrls = resp.GetVideoreply().Urls
-			client.token = resp.GetVideoreply().TokenId
 			glog.Infof("client: %s | len(urls): %d | token: %d\n", client.id, len(resp.GetVideoreply().Urls), client.token)
 
 		} else {
@@ -297,18 +297,18 @@ Notes:
   - In simulation, stats are updated by evaluating for the (start,end) time period at end i.e., after the client has moved for end-start seconds.
   - retrieved segments may not be contiguous.
 */
-func (client *Client) makeEdgeRequest(edgeNode *EdgeNode) {
+func (client *Client) makeEdgeRequest(edgeNode *common.EdgeNode) {
 	var bytesDownloaded int64
 
 	if edgeNode == nil {
 		return
 	}
 
-	glog.Infof("client %s can download %d bytes from %s\n", client.id, client.dlInfo.availableBits/8, edgeNode.id)
+	glog.Infof("client %s can download %d bytes from %s\n", client.id, client.dlInfo.availableBits/8, edgeNode.ID)
 	totalBytes := client.dlInfo.availableBits / 8
 	segments := client.getAvailableSegments(edgeNode)
 	segmentsToDownload := make([]string, 0)
-	utilInfo := EdgeUtility{nodeId: edgeNode.id, numUseful: 0, numUseless: 0, bytesUseful: 0}
+	utilInfo := EdgeUtility{nodeId: edgeNode.ID, numUseful: 0, numUseless: 0, bytesUseful: 0}
 	for _, seg := range segments {
 		_, exists := client.dlInfo.bufferedData[seg]
 		if !exists {
@@ -319,7 +319,7 @@ func (client *Client) makeEdgeRequest(edgeNode *EdgeNode) {
 		}
 	}
 	if len(segmentsToDownload) == 0 {
-		glog.Infof("No segments available from %s for client %s\n", edgeNode.id, client.id)
+		glog.Infof("No segments available from %s for client %s\n", edgeNode.ID, client.id)
 		client.disconnectFromEdgeNode(edgeNode)
 	} else {
 		bytesDownloaded = client.downloadSegments(edgeNode, segmentsToDownload, totalBytes)
@@ -341,19 +341,19 @@ func (client *Client) makeEdgeRequest(edgeNode *EdgeNode) {
 /*
 This only returns the metadata about segments availabe at the edge node.
 */
-func (client *Client) getAvailableSegments(edgeNode *EdgeNode) []string {
+func (client *Client) getAvailableSegments(edgeNode *common.EdgeNode) []string {
 
 	//TODO: see how addresses are handled.
-	address := edgeNode.ip + ":" + "8000"
+	address := edgeNode.ID + ":" + "8000"
 	conn, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		glog.Errorf("Client %s was unable to connect to %s: %v", client.id, edgeNode.id, err)
+		glog.Errorf("Client %s was unable to connect to %s: %v", client.id, edgeNode.ID, err)
 	}
 	defer conn.Close()
 
-	contentClient := common.NewEdgeServerClient(conn)
+	contentClient := proto.NewEdgeServerClient(conn)
 
-	segmentRequest := common.SegmentRequest{
+	segmentRequest := proto.SegmentRequest{
 		RouteId:   client.token,
 		SegmentId: "", // empty string means retrieve info about all segments
 		StartTime: client.dlInfo.startContact,
@@ -368,7 +368,7 @@ func (client *Client) getAvailableSegments(edgeNode *EdgeNode) []string {
 		glog.Info(err)
 	} else {
 		if resp.GetStatus() == "node busy" {
-			glog.Infof("Client %s was unable to connect to %s because node was busy", client.id, edgeNode.id)
+			glog.Infof("Client %s was unable to connect to %s because node was busy", client.id, edgeNode.ID)
 		} else {
 			segments = resp.GetSegments()
 			glog.Infof("Client: %s | segments: %d\n", client.id, len(segments))
@@ -380,19 +380,19 @@ func (client *Client) getAvailableSegments(edgeNode *EdgeNode) []string {
 /*
 This only returns the metadata about segments availabe at the edge node.
 */
-func (client *Client) disconnectFromEdgeNode(edgeNode *EdgeNode) {
+func (client *Client) disconnectFromEdgeNode(edgeNode *common.EdgeNode) {
 
 	//TODO: see how addresses are handled.
-	address := edgeNode.ip + ":" + "8000"
+	address := edgeNode.ID + ":" + "8000"
 	conn, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		glog.Errorf("Client %s was unable to connect to %s: %v", client.id, edgeNode.id, err)
+		glog.Errorf("Client %s was unable to connect to %s: %v", client.id, edgeNode.ID, err)
 	}
 	defer conn.Close()
 
-	contentClient := common.NewEdgeServerClient(conn)
+	contentClient := proto.NewEdgeServerClient(conn)
 
-	segmentRequest := common.SegmentRequest{
+	segmentRequest := proto.SegmentRequest{
 		RouteId: client.token,
 		Remove:  true,
 	}
@@ -409,7 +409,7 @@ func (client *Client) disconnectFromEdgeNode(edgeNode *EdgeNode) {
 This emulates the download of segments from the edge node to speed up the simulation.
 i.e., only makes grpc calls signalling the download.
 */
-func (client *Client) downloadSegments(edgeNode *EdgeNode, segments []string, bytesAvailable int64) int64 {
+func (client *Client) downloadSegments(edgeNode *common.EdgeNode, segments []string, bytesAvailable int64) int64 {
 	bytesDl := int64(0)
 	curSegmentIdx := 0
 	for curSegmentIdx < len(segments) {
@@ -434,23 +434,23 @@ func (client *Client) downloadSegments(edgeNode *EdgeNode, segments []string, by
 		bytesDl += segmentSize
 		curSegmentIdx += 1
 	}
-	glog.Infof("Downloaded %d segments from node %s for client %s bytes dl = %d\n", curSegmentIdx, edgeNode.id, client.id, bytesDl)
+	glog.Infof("Downloaded %d segments from node %s for client %s bytes dl = %d\n", curSegmentIdx, edgeNode.ID, client.id, bytesDl)
 	return bytesDl
 }
 
-func (client *Client) downloadSegment(edgeNode *EdgeNode, segment string) {
+func (client *Client) downloadSegment(edgeNode *common.EdgeNode, segment string) {
 
 	//TODO: see how addresses are handled.
-	address := edgeNode.ip + ":" + "8000"
+	address := edgeNode.ID + ":" + "8000"
 	conn, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		glog.Errorf("Client %s was unable to connect to %s: %v", client.id, edgeNode.id, err)
+		glog.Errorf("Client %s was unable to connect to %s: %v", client.id, edgeNode.ID, err)
 	}
 	defer conn.Close()
 
-	contentClient := common.NewEdgeServerClient(conn)
+	contentClient := proto.NewEdgeServerClient(conn)
 
-	segmentRequest := common.SegmentRequest{
+	segmentRequest := proto.SegmentRequest{
 		RouteId:   client.token,
 		SegmentId: segment,
 	}
@@ -459,7 +459,7 @@ func (client *Client) downloadSegment(edgeNode *EdgeNode, segment string) {
 	defer cancel()
 	resp, err := contentClient.GetSegment(ctx, &segmentRequest)
 	if err != nil {
-		glog.Errorf("Client %s was unable to download segment %s from %s: %v", client.id, segment, edgeNode.id, err)
+		glog.Errorf("Client %s was unable to download segment %s from %s: %v", client.id, segment, edgeNode.ID, err)
 	} else {
 		//TODO: verify this always reads "Segment Found"
 		glog.Infof("Client: %s | status: %s", client.id, resp.GetStatus())
@@ -485,7 +485,8 @@ func parseSegmentID(url string) string {
 func getDlLogs(client *Client, logs []DlLog) []string {
 	loglines := make([]string, 0)
 	for _, dlLog := range logs {
-		loglines = append(loglines, client.id+","+strconv.FormatInt(client.token, 10)+","+dlLog.edgeNode+","+strconv.FormatInt(dlLog.timestamp, 10)+","+strconv.FormatInt(dlLog.bytes, 10))
+		line := fmt.Sprintf("%s,%d,%s,%d,%d", client.id, client.token, dlLog.edgeNode, dlLog.timestamp, dlLog.bytes)
+		loglines = append(loglines, line)
 	}
 	return loglines
 }
