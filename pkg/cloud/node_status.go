@@ -19,7 +19,7 @@ type NodeStatus struct {
 Returns true if node can simultaneously serve at most maxConcurrentRoutes routes.
 Does not append to busyTimes, only checks if the node can serve the request.
 */
-func (n *NodeStatus) canServe(arrivalTime float64, contactTime float64, maxConcurrentRoutes int, currentTime float64) bool {
+func (n *NodeStatus) CanServe(arrivalTime float64, contactTime float64, maxConcurrentRoutes int, currentTime float64) bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 
@@ -46,7 +46,7 @@ func (n *NodeStatus) canServe(arrivalTime float64, contactTime float64, maxConcu
 	return true
 }
 
-func (n *NodeStatus) getAvailableDeliveryBytes(nodeContactDetails NodeContactDetails) float64 {
+func (n *NodeStatus) GetAvailableDeliveryBytes(nodeContactDetails NodeContactDetails) float64 {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	availableBytes := float64(0)
@@ -70,7 +70,7 @@ func (n *NodeStatus) pruneStaleAssignments(currentTime float64) {
 	}
 }
 
-func (n *NodeStatus) filterSegments(assignment *SegmentAssignment, currentTime float64) {
+func (n *NodeStatus) FilterSegments(assignment *SegmentAssignment, currentTime float64) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	filteredSegments := make([]Segment, 0)
@@ -86,7 +86,7 @@ func (n *NodeStatus) filterSegments(assignment *SegmentAssignment, currentTime f
 	assignment.earliestPrefetchStartTime = earliestStartTime
 
 	for _, segment := range assignment.segments {
-		timeToPrefetch := (segment.Size * 8) / bandwidthToSource(segment.Location)
+		timeToPrefetch := (segment.Size * 8) / common.BandwidthToSource(segment.Location)
 		if earliestStartTime+timeToPrefetch >= assignment.arrivalTime {
 			break
 		}
@@ -100,7 +100,7 @@ func (n *NodeStatus) filterSegments(assignment *SegmentAssignment, currentTime f
 Updates prefetch completition times for future requests.
 Also finalizes the segments to node assignment, ultimately informed to client.
 */
-func (n *NodeStatus) updateStatus(assignment *SegmentAssignment, committedSegments []string, currentTime float64) {
+func (n *NodeStatus) UpdateStatus(assignment *SegmentAssignment, committedSegments []string, currentTime float64) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 
@@ -114,19 +114,11 @@ func (n *NodeStatus) updateStatus(assignment *SegmentAssignment, committedSegmen
 	earliestPrefetchStartTime := assignment.earliestPrefetchStartTime
 	for _, segment := range assignment.segments {
 		if committedSegmentSet[segment.ID] {
-			timeToPrefetch := (segment.Size * 8) / bandwidthToSource(segment.Location)
+			timeToPrefetch := (segment.Size * 8) / common.BandwidthToSource(segment.Location)
 			n.currentAssignments[segment.ID] = earliestPrefetchStartTime + timeToPrefetch
 			earliestPrefetchStartTime += timeToPrefetch
 			finalSegments = append(finalSegments, segment)
 		}
 	}
 	assignment.segments = finalSegments
-}
-
-func bandwidthToSource(source string) float64 {
-	if source == "cloud" {
-		return 100000000 // 100 Mbps (from cdn)
-	} else {
-		return 500000000 // 500 Mbps (from edge)
-	}
 }

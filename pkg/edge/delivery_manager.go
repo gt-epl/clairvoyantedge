@@ -1,0 +1,405 @@
+package edge
+
+import (
+	"container/heap"
+	"context"
+	"errors"
+	"math"
+	"sync"
+
+	"github.com/golang/glog"
+	"github.gatech.edu/cs-epl/clairvoyantedge/pkg/common"
+	"github.gatech.edu/cs-epl/clairvoyantedge/pkg/proto"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+)
+
+type SegmentInfo struct {
+	ID           string
+	Size         int64
+	SourceNodeID string
+}
+
+type RouteInfo struct {
+	TokenID     string
+	ArrivalTime float64
+	VideoID     string
+	Segments    []*SegmentInfo
+}
+
+type DeliveryManager struct {
+	nodeID string
+	routes map[string]*RouteInfo
+	cache  *SegmentCache
+
+	prefetchQueue            *common.PriorityQueue
+	prefetchQueueMutex       sync.Mutex
+	pendingPrefetchSize      int64
+	procastinationProportion float64
+
+	linkAvailabilityMutex sync.Mutex
+	linkAvailability      map[string]float64 // sourceNodeID -> prefetch completion time i.e., when link will be available again.
+	linkUsage             map[string]float64 // sourceNodeID -> bytes transferred.
+
+	missedDeliveryThreshold float64
+
+	edgeNodes    map[string]*common.EdgeNode
+	cloudAddress string
+
+	evictedSegmentsMutex sync.Mutex
+	evictedSegments      [][]string
+
+	clock *common.ClockService
+}
+
+func NewDeliveryManager(config *common.EdgeConfig) *DeliveryManager {
+	deliveryManager := &DeliveryManager{
+		nodeID:                   config.NodeID,
+		cloudAddress:             config.CloudAddress,
+		missedDeliveryThreshold:  float64(config.MissedDeliveryThreshold),
+		clock:                    common.NewClockService(),
+		routes:                   make(map[string]*RouteInfo),
+		prefetchQueue:            &common.PriorityQueue{},
+		prefetchQueueMutex:       sync.Mutex{},
+		pendingPrefetchSize:      0,
+		procastinationProportion: 0.5,
+		evictedSegmentsMutex:     sync.Mutex{},
+		evictedSegments:          make([][]string, 0),
+		edgeNodes:                make(map[string]*common.EdgeNode),
+		linkAvailability:         make(map[string]float64),
+		linkUsage:                make(map[string]float64),
+	}
+
+	deliveryManager.cache = NewSegmentCache(config.CacheSize, config.CacheType, deliveryManager.clock)
+
+	nodes := common.LoadEdgeNodes(config.NodeInfoFile, config.NodeLocationFile)
+	for _, node := range nodes {
+		deliveryManager.edgeNodes[node.ID] = node
+	}
+
+	go deliveryManager.OverdueRouteMonitor()
+	go deliveryManager.prefetchRoutine()
+	return deliveryManager
+}
+
+/*
+Returns all the segment IDs for the given routeId.
+Need to make sure pending prefetches <= current time are completed.
+*/
+func (dm *DeliveryManager) GetAllSegments(routeId string) []string {
+	segments := make([]string, 0)
+
+	if _, ok := dm.routes[routeId]; !ok {
+		glog.Errorf("Route %s not found", routeId)
+		return segments
+	}
+
+	for _, segment := range dm.routes[routeId].Segments {
+		segments = append(segments, segment.ID)
+	}
+	return segments
+}
+
+/*
+Returns the segment metadata for the given segmentID and routeId for client delivery.
+The same function is used for missed delivery scenario where the subsequent node prefetches the segment. This is indicated by isEdge flag.
+*/
+func (dm *DeliveryManager) GetSegment(videoID string, segmentID string, routeID string, isEdge bool) (*SegmentMetadata, error) {
+	if _, ok := dm.routes[routeID]; !ok {
+		glog.Errorf("Route %s not found", routeID)
+		return nil, errors.New("route not found")
+	}
+
+	segment, hasSegment := dm.cache.HasSegment(videoID, segmentID)
+	if !hasSegment {
+		return nil, errors.New("segment not found") // should not happen in normal operation as all available segments are retrieved first using GetAllSegments
+	}
+
+	if !isEdge {
+		dm.cache.UpdateSegmentDeliveryStatus(videoID, segmentID, routeID)
+	}
+	return segment, nil
+
+}
+
+/*
+Returns the segments committed for delivery by the edge node along with those evicted for space. Following steps are taken:
+1. Check if segments can be prefetched (cache capacity, deadline)
+2. Enqueue segments for prefetching based on procrastination proportion.
+  - The position in queue is determined by (time left until arrival * procrastination proportion).
+  - Heuristic rationale: procrastination delay is scaled to respect the deadline.
+  - smaller time left => less procrastination delay.
+
+NOTE:
+1. This function is not thread safe.
+*/
+func (dm *DeliveryManager) AddRoute(routeInfo *RouteInfo) []string {
+
+	if _, ok := dm.routes[routeInfo.TokenID]; !ok {
+		dm.routes[routeInfo.TokenID] = routeInfo
+	}
+
+	availableSpace := dm.cache.GetAvailableFreeSpace() - dm.pendingPrefetchSize
+
+	glog.Infof("available free space = %d | size of pending prefetches  = %d", availableSpace, dm.pendingPrefetchSize)
+
+	sizeIncEstimate := int64(0)
+	committedSegmentsEstimate := make([]*SegmentInfo, 0)
+	committedSegmentIDs := make([]string, 0)
+
+	for _, segment := range routeInfo.Segments {
+		deadline := routeInfo.ArrivalTime
+
+		if segment.Size+sizeIncEstimate > availableSpace {
+			glog.Info("Out of cache space.")
+			break
+		}
+
+		canPrefetch := dm.checkLinkAvailability(dm.clock.GetCurrentTime(), segment.Size, deadline, segment.SourceNodeID)
+
+		_, isSegmentLocal := dm.cache.HasSegment(routeInfo.VideoID, segment.ID)
+		if !isSegmentLocal && !canPrefetch {
+			break
+		}
+
+		if !isSegmentLocal {
+			dm.pendingPrefetchSize += segment.Size
+		}
+
+		committedSegmentsEstimate = append(committedSegmentsEstimate, segment)
+		committedSegmentIDs = append(committedSegmentIDs, segment.ID)
+		sizeIncEstimate += segment.Size
+	}
+	glog.Infof("Delivery Manager expected to commit %d segments amounting to %d bytes", len(committedSegmentsEstimate), sizeIncEstimate)
+	dm.routes[routeInfo.TokenID].Segments = committedSegmentsEstimate
+	dm.enqueueForPrefetch(routeInfo.TokenID)
+	return committedSegmentIDs
+
+}
+
+/*
+Checks if there are sufficient link bandwidth to prefetch the segment from the source node.
+NOTE: don't know if this has any impact.
+*/
+func (dm *DeliveryManager) checkLinkAvailability(currentTime float64, segmentSize int64, deadline float64, source string) bool {
+	dm.linkAvailabilityMutex.Lock()
+	defer dm.linkAvailabilityMutex.Unlock()
+
+	if _, ok := dm.linkAvailability[source]; !ok {
+		dm.linkAvailability[source] = currentTime
+	}
+	dm.linkAvailability[source] = math.Max(dm.linkAvailability[source], currentTime)
+
+	prefetchTime := float64(segmentSize*8) / common.BandwidthToSource(source)
+	if dm.linkAvailability[source]+prefetchTime < deadline {
+		return true
+	}
+	return false
+}
+
+func (dm *DeliveryManager) updateLinkAvailability(currentTime float64, sourceNodeID string, segmentSize int64) {
+	dm.linkAvailabilityMutex.Lock()
+	defer dm.linkAvailabilityMutex.Unlock()
+
+	prefetchTime := float64(segmentSize*8) / common.BandwidthToSource(sourceNodeID)
+
+	if _, ok := dm.linkAvailability[sourceNodeID]; !ok {
+		dm.linkAvailability[sourceNodeID] = currentTime
+		dm.linkUsage[sourceNodeID] = 0
+	}
+	dm.linkAvailability[sourceNodeID] = math.Max(dm.linkAvailability[sourceNodeID], currentTime) + prefetchTime
+	dm.linkUsage[sourceNodeID] += float64(segmentSize)
+}
+
+/*
+This function is asynchrounous, so it could potentially lag behind the current time of clientrunner simulation.
+As a failsafe, we can have getallsegments() block to ensure necessary segments are downloaded.
+*/
+func (dm *DeliveryManager) prefetchRoutine() {
+	timeUpdateChannel := dm.clock.GetUpdateChannel()
+	for currentTime := range timeUpdateChannel {
+		for { // continue until no more routes to prefech in the current time.
+			tokenID := dm.dequeueForPrefetch(currentTime)
+			if tokenID == "" {
+				break
+			}
+			routeInfo, _ := dm.routes[tokenID]
+			totalPrefetchSegSize := int64(0)
+			for _, segment := range routeInfo.Segments {
+				_, isSegmentLocal := dm.cache.HasSegment(routeInfo.VideoID, segment.ID)
+
+				if !isSegmentLocal {
+					sourceNodeID := dm.prefetchSegment(routeInfo.TokenID, segment.SourceNodeID, routeInfo.VideoID, segment)
+					if sourceNodeID != "" {
+						totalPrefetchSegSize += segment.Size
+						dm.updateLinkAvailability(currentTime, sourceNodeID, segment.Size)
+					}
+				}
+			}
+			dm.pendingPrefetchSize -= totalPrefetchSegSize
+		}
+	}
+}
+
+/*
+Returns the actual source of the prefetched segment.
+Returns empty string if there is insufficient space.
+NOTE: Cloud prefetch is simulated and is the default fallback.
+*/
+func (dm *DeliveryManager) prefetchSegment(routeID string, sourceNodeID string, videoID string, segment *SegmentInfo) string {
+
+	if sourceNodeID != "cloud" {
+		address := dm.edgeNodes[sourceNodeID].Address
+		conn, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+		if err != nil {
+			glog.Errorf("Failed to connect to node %s at %s: %v", sourceNodeID, address, err)
+			sourceNodeID = "cloud"
+		} else {
+			defer conn.Close()
+			client := proto.NewEdgeServiceClient(conn)
+			req := &proto.SegmentRequest{
+				SegmentId: segment.ID,
+				RouteId:   "",
+				VideoId:   videoID,
+				IsEdge:    true,
+			}
+			resp, err := client.GetSegment(context.Background(), req)
+			if err != nil {
+				glog.Errorf("Failed to get segment %s from node %s: %v", segment.ID, sourceNodeID, err)
+				sourceNodeID = "cloud"
+			}
+
+			if resp.GetSegmentFound() {
+				evicted, err := dm.cache.AddSegment(routeID, videoID, segment.ID, segment.Size)
+				if err != nil { // should not happen as we check for space before enqueuing the prefetch.
+					glog.Errorf("Insufficent space: failed to add segment %s to cache: %v", segment.ID, err)
+					return ""
+				}
+				if len(evicted) > 0 {
+					dm.evictedSegmentsMutex.Lock()
+					dm.evictedSegments = append(dm.evictedSegments, evicted...)
+					dm.evictedSegmentsMutex.Unlock()
+				}
+			} else {
+				sourceNodeID = "cloud"
+			}
+		}
+	}
+
+	if sourceNodeID == "cloud" {
+		// try obtaining it from cloud
+		evicted, err := dm.cache.AddSegment(routeID, videoID, segment.ID, segment.Size)
+		if err != nil { // should not happen as we check for space before enqueuing the prefetch.
+			glog.Errorf("Insufficent space: failed to add segment %s to cache: %v", segment.ID, err)
+			return ""
+		}
+		if len(evicted) > 0 {
+			dm.evictedSegmentsMutex.Lock()
+			dm.evictedSegments = append(dm.evictedSegments, evicted...)
+			dm.evictedSegmentsMutex.Unlock()
+		}
+	}
+	return sourceNodeID
+}
+
+func (dm *DeliveryManager) enqueueForPrefetch(tokenID string) {
+
+	routeInfo, _ := dm.routes[tokenID]
+
+	currentTime := dm.clock.GetCurrentTime()
+	procastinationTime := (routeInfo.ArrivalTime - currentTime) * dm.procastinationProportion
+	priority := int64(currentTime + math.Round(procastinationTime))
+
+	priorityQueueItem := &common.PriorityQueueItem{
+		Value:    tokenID,
+		Priority: priority,
+	}
+	glog.Infof("[procastinate][routeid=%d][current=%d][to=%d][arrival=%d]", routeInfo.TokenID, currentTime, priority, routeInfo.ArrivalTime)
+
+	dm.prefetchQueueMutex.Lock()
+	heap.Push(dm.prefetchQueue, priorityQueueItem)
+	dm.prefetchQueueMutex.Unlock()
+}
+
+/*
+Dequeues and returns the next tokenID/routeID to prefetch if it is due.
+*/
+func (dm *DeliveryManager) dequeueForPrefetch(currentTime float64) string {
+	dm.prefetchQueueMutex.Lock()
+	defer dm.prefetchQueueMutex.Unlock()
+	if dm.prefetchQueue.Len() == 0 {
+		return ""
+	}
+	item := dm.prefetchQueue.Top().(*common.PriorityQueueItem)
+	if item.Priority >= int64(currentTime) {
+		heap.Pop(dm.prefetchQueue)
+		return item.Value.(string)
+	}
+	return ""
+}
+
+func (dm *DeliveryManager) OverdueRouteMonitor() {
+
+	timeUpdateChannel := dm.clock.GetUpdateChannel()
+	for currentTime := range timeUpdateChannel {
+		overdueRoutes := dm.getOverdueRoutes(currentTime, dm.missedDeliveryThreshold)
+		for _, routeInfo := range overdueRoutes {
+			segments := make([]*proto.Segment, 0)
+			for _, segment := range routeInfo.Segments {
+				segments = append(segments, &proto.Segment{
+					SegmentId:   segment.ID,
+					SegmentSize: int32(segment.Size),
+				})
+			}
+			missedDeliveryRequest := &proto.MissedDeliveryRequest{
+				TokenId:  routeInfo.TokenID,
+				Segments: segments,
+				NodeId:   dm.nodeID,
+			}
+			conn, err := grpc.NewClient(dm.cloudAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+			if err != nil {
+				glog.Errorf("Failed to connect to cloud at %s: %v", dm.cloudAddress, err)
+				continue
+			}
+			defer conn.Close()
+			client := proto.NewCVServiceClient(conn)
+			_, err = client.HandleCVRequest(context.Background(), &proto.CVRequest{
+				Request: &proto.CVRequest_Misseddeliveryrequest{
+					Misseddeliveryrequest: missedDeliveryRequest,
+				},
+			})
+			if err != nil {
+				glog.Errorf("Failed to handle missed delivery request for route %s: %v", routeInfo.TokenID, err)
+			}
+		}
+	}
+}
+
+func (dm *DeliveryManager) getOverdueRoutes(currentTime float64, threshold float64) []*RouteInfo {
+	routes := make([]*RouteInfo, 0)
+	for _, routeInfo := range dm.routes {
+
+		deadline := routeInfo.ArrivalTime + threshold
+
+		if currentTime > deadline {
+
+			segments := make([]*SegmentInfo, 0)
+
+			for _, segment := range routeInfo.Segments {
+				if dm.cache.SegmentDeliveryStatus(routeInfo.VideoID, segment.ID, routeInfo.TokenID) != SegmentDelivered {
+					segments = append(segments, segment)
+				}
+			}
+
+			if len(segments) > 0 {
+				routes = append(routes, &RouteInfo{
+					TokenID:     routeInfo.TokenID,
+					ArrivalTime: routeInfo.ArrivalTime,
+					VideoID:     routeInfo.VideoID,
+					Segments:    segments,
+				})
+			}
+		}
+	}
+	return routes
+}

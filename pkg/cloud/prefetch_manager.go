@@ -19,7 +19,7 @@ type SegmentAssignment struct {
 	earliestPrefetchStartTime float64 // is set when deciding how many segments can be prefetched within available backhaul (NodeStatus.filterSegments)
 }
 
-type TrajectoryInfo struct {
+type RouteInfo struct {
 	tokenID      string
 	assignments  []SegmentAssignment
 	videoInfo    *VideoInfo
@@ -29,7 +29,7 @@ type TrajectoryInfo struct {
 type PrefetchManager struct {
 	bookKeepingMode     string
 	nodeStatusMap       map[string]*NodeStatus
-	trajectoryInfo      map[string]*TrajectoryInfo
+	routeInfo           map[string]*RouteInfo
 	maxConcurrentRoutes int
 }
 
@@ -38,7 +38,7 @@ func NewPrefetchManager(config *common.CloudConfig) *PrefetchManager {
 	prefetchManager := &PrefetchManager{
 		nodeStatusMap:       make(map[string]*NodeStatus),
 		maxConcurrentRoutes: config.MaxConcurrentRoutes,
-		trajectoryInfo:      make(map[string]*TrajectoryInfo),
+		routeInfo:           make(map[string]*RouteInfo),
 	}
 
 	edgeNodes := common.LoadEdgeNodes(config.NodeInfoFile, config.NodeLocationFile)
@@ -63,14 +63,13 @@ Example: Assume route starts at time 100 seconds, so video starts playing at tim
 If node 1 is encountered at 200 seconds, then first segmentIdx to be assigned to node 1 is 200 - 100 = 100.
 */
 func (p *PrefetchManager) AssignSegmentsToNodes(videoInfo *VideoInfo, nodes []NodeContactDetails, tokenID string, playbackStartTime float64, currentTime float64) {
-	// TODO: assign and return urls to segments.
 
 	if len(nodes) == 0 {
 		glog.Errorf("No nodes to assign segments to")
 		return
 	}
 
-	p.trajectoryInfo[tokenID] = &TrajectoryInfo{
+	p.routeInfo[tokenID] = &RouteInfo{
 		tokenID:      tokenID,
 		assignments:  make([]SegmentAssignment, 0),
 		videoInfo:    videoInfo,
@@ -88,7 +87,7 @@ func (p *PrefetchManager) AssignSegmentsToNodes(videoInfo *VideoInfo, nodes []No
 		currentNode := p.nodeStatusMap[nodeContactDetail.ID]
 
 		// Check 1: check if node is overcommitted i.e., serves more than maxConcurrentRoutes routes.
-		if !currentNode.canServe(nodeContactDetail.arrivalTime, nodeContactDetail.contactTime, p.maxConcurrentRoutes, currentTime) {
+		if !currentNode.CanServe(nodeContactDetail.arrivalTime, nodeContactDetail.contactTime, p.maxConcurrentRoutes, currentTime) {
 			glog.Infof("token %d: | Node %s is overcommitted, skipping", tokenID, nodeContactDetail.ID)
 			continue
 		}
@@ -102,7 +101,7 @@ func (p *PrefetchManager) AssignSegmentsToNodes(videoInfo *VideoInfo, nodes []No
 		glog.Infof("Assign segment %d to node %s", segmentIdx, nodeContactDetail.ID)
 
 		// Check 2: see if node has enough mmwave bytes for delivery to client.
-		bytesAvailable := currentNode.getAvailableDeliveryBytes(nodeContactDetail)
+		bytesAvailable := currentNode.GetAvailableDeliveryBytes(nodeContactDetail)
 		glog.Infof("Node %s has %d bytes available", nodeContactDetail.ID, bytesAvailable)
 		assignedBytes := float64(0)
 		assignment := SegmentAssignment{
@@ -120,7 +119,7 @@ func (p *PrefetchManager) AssignSegmentsToNodes(videoInfo *VideoInfo, nodes []No
 			assignedBytes += segments[segmentIdx].Size
 			bytesAvailable -= segments[segmentIdx].Size
 
-			segmentSource := videoInfo.getOptimalSegmentSourceNode(nodeContactDetail.ID, segments[segmentIdx].ID, nodes)
+			segmentSource := videoInfo.GetOptimalSegmentSourceNode(nodeContactDetail.ID, segments[segmentIdx].ID, nodes)
 			assignment.segments = append(assignment.segments, Segment{
 				ID:       segments[segmentIdx].ID,
 				Location: segmentSource,
@@ -130,27 +129,27 @@ func (p *PrefetchManager) AssignSegmentsToNodes(videoInfo *VideoInfo, nodes []No
 		}
 
 		// Check 3: filter segments that can be prefetched within the available backhaul bytes within the deadline
-		currentNode.filterSegments(&assignment, currentTime)
+		currentNode.FilterSegments(&assignment, currentTime)
 
 		// Check 4: Confirm with node if it can serve the segment. limited storage at each node may cause this to fail.
-		committedSegments, evictedSegments := p.sendPrefetchAssignment(tokenID, nodeContactDetail.ID, assignment)
+		committedSegments, evictedSegments := p.SendPrefetchAssignment(tokenID, videoInfo.ID, nodeContactDetail.ID, assignment)
 
 		// Other bookkeeping operations.
 		// NOTE: assignment is updated with final committed segments which is currently unused. see if this is needed by the client.
-		currentNode.updateStatus(&assignment, committedSegments, currentTime)
-		videoInfo.updateSegmentSourceMap(nodeContactDetail.ID, committedSegments, evictedSegments)
+		currentNode.UpdateStatus(&assignment, committedSegments, currentTime)
+		videoInfo.UpdateSegmentSourceMap(nodeContactDetail.ID, committedSegments, evictedSegments)
 
 		segmentIdx += len(committedSegments)
 
 		assignment.nodeID = nodeContactDetail.ID
-		p.trajectoryInfo[tokenID].assignments = append(p.trajectoryInfo[tokenID].assignments, assignment)
+		p.routeInfo[tokenID].assignments = append(p.routeInfo[tokenID].assignments, assignment)
 	}
 }
 
 /*
 Returns the committed and evicted segments by the edge node.
 */
-func (p *PrefetchManager) sendPrefetchAssignment(tokenID string, nodeID string, assignment SegmentAssignment) ([]string, []string) {
+func (p *PrefetchManager) SendPrefetchAssignment(tokenID string, videoID string, nodeID string, assignment SegmentAssignment) ([]string, []string) {
 	nodeStatus, ok := p.nodeStatusMap[nodeID]
 	if !ok {
 		glog.Errorf("token %s: Node %s not found in nodeStatusMap", tokenID, nodeID)
@@ -170,7 +169,7 @@ func (p *PrefetchManager) sendPrefetchAssignment(tokenID string, nodeID string, 
 	}
 	defer conn.Close()
 
-	client := proto.NewEdgeServerClient(conn)
+	client := proto.NewEdgeServiceClient(conn)
 
 	// Convert local segments to protobuf segments and build segment_sources map
 	protoSegments := make([]*proto.Segment, len(assignment.segments))
@@ -183,15 +182,16 @@ func (p *PrefetchManager) sendPrefetchAssignment(tokenID string, nodeID string, 
 		segmentSources[seg.ID] = seg.Location
 	}
 
-	req := &proto.DownloadRequest{
+	req := &proto.PrefetchRequest{
 		TokenId:        tokenID,
+		VideoId:        videoID,
 		Segments:       protoSegments,
 		SegmentSources: segmentSources,
 		ArrivalTime:    assignment.arrivalTime,
 		ContactTime:    assignment.contactTime,
 	}
 
-	reply, err := client.HandleDownloadRequest(context.Background(), req)
+	reply, err := client.HandlePrefetchRequest(context.Background(), req)
 	if err != nil {
 		glog.Errorf("token %d: Failed to send prefetch assignment to node %s: %v", tokenID, nodeID, err)
 		return nil, nil
@@ -205,35 +205,35 @@ func (p *PrefetchManager) sendPrefetchAssignment(tokenID string, nodeID string, 
 
 /*
 Nodes informs the cloud about segments undelivered to client after a deadline. The cloud reassigns missed segments to subsequent nodes.
-Current implementation attempts to assign missed segments to the next node with assignments in the trajectory.
+Current implementation attempts to assign missed segments to the next node with assignments in the route.
 
 NOTE: the original implementation does not seem to care if the missed segment download assignment interfers with other assignments.
 Stretch TODO: evaluate if missed segment handling interfers with existing assignments.
 */
 func (p *PrefetchManager) ReassignMissedSegments(tokenID string, segments []Segment, nodeID string, timestamp float64) []Segment {
-	trajectoryInfo, ok := p.trajectoryInfo[tokenID]
+	routeInfo, ok := p.routeInfo[tokenID]
 	if !ok {
-		glog.Errorf("token %s: No trajectory info found for token %s", tokenID, tokenID)
+		glog.Errorf("token %s: No route info found for token %s", tokenID, tokenID)
 		return nil
 	}
 
-	// get next node with assignments in the trajectory
+	// get next node with assignments in the route
 	i := 0
-	for _, assignment := range trajectoryInfo.assignments {
+	for _, assignment := range routeInfo.assignments {
 		i++
 		if assignment.nodeID == nodeID {
 			break
 		}
 	}
-	if i >= len(trajectoryInfo.assignments) {
-		glog.Infof("token %s: Last node %s in trajectory", tokenID, nodeID)
+	if i >= len(routeInfo.assignments) {
+		glog.Infof("token %s: Last node %s in route", tokenID, nodeID)
 		return nil
 	}
 
-	nextNodeID := trajectoryInfo.assignments[i].nodeID
+	nextNodeID := routeInfo.assignments[i].nodeID
 	segCount := 0
-	videoInfo := trajectoryInfo.videoInfo
-	nodes := trajectoryInfo.contactNodes
+	videoInfo := routeInfo.videoInfo
+	nodes := routeInfo.contactNodes
 	assignment := SegmentAssignment{
 		segments: make([]Segment, 0),
 	}
@@ -254,15 +254,15 @@ func (p *PrefetchManager) ReassignMissedSegments(tokenID string, segments []Segm
 		segCount++
 	}
 
-	committedSegments, evictedSegments := p.sendPrefetchAssignment(tokenID, nextNodeContactDetail.ID, assignment)
+	committedSegments, evictedSegments := p.SendPrefetchAssignment(tokenID, videoInfo.ID, nextNodeContactDetail.ID, assignment)
 	glog.Infof("token %s: Sent prefetch assignment to node %s, committed segments: %d, evicted segments: %d", tokenID, nextNodeContactDetail.ID, len(committedSegments), len(evictedSegments))
 
 	// Other bookkeeping operations.
 	// currentNode.updateStatus(&assignment, committedSegments, currentTime)
-	videoInfo.updateSegmentSourceMap(nextNodeContactDetail.ID, committedSegments, evictedSegments)
+	videoInfo.UpdateSegmentSourceMap(nextNodeContactDetail.ID, committedSegments, evictedSegments)
 
 	//TODO: update assignments to reflect.
 	// assignment.nodeID = nodeContactDetail.ID
-	// p.trajectoryInfo[tokenID].assignments = append(p.trajectoryInfo[tokenID].assignments, assignment)
+	// p.routeInfo[tokenID].assignments = append(p.routeInfo[tokenID].assignments, assignment)
 	return nil
 }

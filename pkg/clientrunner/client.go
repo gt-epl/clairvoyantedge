@@ -3,7 +3,6 @@ package clientrunner
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -22,7 +21,7 @@ type Client struct {
 	id         string
 	buffer     Buffer
 	scvClient  proto.CVServiceClient //connects to cloud service
-	token      int64                 // token id assigned by cloud for a video request
+	token      string                // token id assigned by cloud for a video request
 	dlInfo     *CurrentDownloadInfo
 	stats      *DlStats
 	duration   float64
@@ -89,6 +88,15 @@ func (client *Client) IsRegistered() bool {
 	return len(client.buffer.allUrls) > 0
 }
 
+/*
+Moves the client forward in time and handles the client's actions:
+  - Move the client forward and update the client's position.
+  - Update nearest edge node.
+  - Update network characteristics.
+  - Evaluate if client can connect to an edge node and download data.
+  - Downloads from cloud are purely simulated.
+  - Downloads from edge nodes are emulated via grpc calls.
+*/
 func (client *Client) Step(timestamp float64) bool {
 	hasClientTimeAdvanced := client.move()
 	if client.trajectory.HasEnded() {
@@ -263,7 +271,9 @@ func (client *Client) GetContactLogs() []string {
 func (client *Client) GetUtilLogs() []string {
 	loglines := make([]string, 0)
 	for _, dlLog := range client.stats.edgeUtilities {
-		loglines = append(loglines, client.id+","+strconv.FormatInt(client.token, 10)+","+dlLog.nodeId+","+strconv.FormatInt(dlLog.numUseful, 10)+","+strconv.FormatInt(dlLog.numUseless, 10)+","+strconv.FormatInt(dlLog.bytesUseful, 10))
+
+		line := fmt.Sprintf("%s,%s,%s,%d,%d,%d", client.id, client.token, dlLog.nodeId, dlLog.numUseful, dlLog.numUseless, dlLog.bytesUseful)
+		loglines = append(loglines, line)
 	}
 	return loglines
 }
@@ -351,9 +361,10 @@ func (client *Client) getAvailableSegments(edgeNode *common.EdgeNode) []string {
 	}
 	defer conn.Close()
 
-	contentClient := proto.NewEdgeServerClient(conn)
+	contentClient := proto.NewEdgeServiceClient(conn)
 
 	segmentRequest := proto.SegmentRequest{
+		VideoId:   client.video.videoId,
 		RouteId:   client.token,
 		SegmentId: "", // empty string means retrieve info about all segments
 		StartTime: client.dlInfo.startContact,
@@ -390,9 +401,10 @@ func (client *Client) disconnectFromEdgeNode(edgeNode *common.EdgeNode) {
 	}
 	defer conn.Close()
 
-	contentClient := proto.NewEdgeServerClient(conn)
+	contentClient := proto.NewEdgeServiceClient(conn)
 
 	segmentRequest := proto.SegmentRequest{
+		VideoId: client.video.videoId,
 		RouteId: client.token,
 		Remove:  true,
 	}
@@ -448,9 +460,10 @@ func (client *Client) downloadSegment(edgeNode *common.EdgeNode, segment string)
 	}
 	defer conn.Close()
 
-	contentClient := proto.NewEdgeServerClient(conn)
+	contentClient := proto.NewEdgeServiceClient(conn)
 
 	segmentRequest := proto.SegmentRequest{
+		VideoId:   client.video.videoId,
 		RouteId:   client.token,
 		SegmentId: segment,
 	}

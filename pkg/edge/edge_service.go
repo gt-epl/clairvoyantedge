@@ -1,0 +1,125 @@
+package edge
+
+import (
+	"context"
+	"sync"
+
+	"github.com/golang/glog"
+	"github.gatech.edu/cs-epl/clairvoyantedge/pkg/common"
+	"github.gatech.edu/cs-epl/clairvoyantedge/pkg/proto"
+)
+
+// EdgeService implements the EdgeServiceServer interface for the edge node.
+type EdgeService struct {
+	proto.UnimplementedEdgeServiceServer
+
+	config       *common.EdgeConfig
+	clockService *common.ClockService
+
+	manager *DeliveryManager
+
+	contactHistory map[string][]float64 // routeId -> [[startTime, endTime], ...]
+	contactMutex   sync.Mutex
+}
+
+func NewEdgeService(config *common.EdgeConfig, clockService *common.ClockService) *EdgeService {
+	return &EdgeService{
+		config:       config,
+		clockService: clockService,
+		manager:      NewDeliveryManager(config),
+	}
+}
+
+/*
+cloud invokes HandlePrefetchRequest to assign segments to prefetch for a route.
+NOTE: The clientrunner serially contacts cloud for every client, which in turn contacts each node,
+thus this function is not invoked concurrently.
+*/
+func (s *EdgeService) HandlePrefetchRequest(ctx context.Context, req *proto.PrefetchRequest) (*proto.PrefetchReply, error) {
+
+	routeInfo := &RouteInfo{
+		TokenID: req.TokenId,
+		VideoID: req.VideoId,
+	}
+
+	segments := make([]*SegmentInfo, 0)
+	for _, segment := range req.Segments {
+		segments = append(segments, &SegmentInfo{
+			ID:           segment.SegmentId,
+			Size:         int64(segment.SegmentSize),
+			SourceNodeID: req.SegmentSources[segment.SegmentId],
+		})
+	}
+
+	committedSegments := s.manager.AddRoute(routeInfo)
+
+	return &proto.PrefetchReply{
+		TokenId:    req.TokenId,
+		SegmentIds: committedSegments,
+	}, nil
+}
+
+/*
+GetSegment serves segment data to clients.
+3 cases:
+ 1. Retrieve available segments from the edge node.
+ 2. Download a specific segment from the edge node.
+ 3. Disconnect from the edge node.
+
+NOTE: this function eliminates the entire contentserver.go in old code.
+*/
+func (s *EdgeService) GetSegment(ctx context.Context, req *proto.SegmentRequest) (*proto.SegmentResponse, error) {
+
+	response := &proto.SegmentResponse{}
+	response.Status = "Success"
+	glog.Infof("Got segment %s request for route %d", req.SegmentId, req.RouteId)
+	if req.Remove { // case 3 - disconnect request
+		s.contactMutex.Lock()
+		if _, ok := s.contactHistory[req.RouteId]; ok {
+			delete(s.contactHistory, req.RouteId)
+		}
+		s.contactMutex.Unlock()
+	} else if len(req.SegmentId) == 0 { // case 1 - first contact request
+		// this is the first contact request
+		if s.canMakeContact(req.RouteId, req.StartTime, req.EndTime) {
+			segmentIds := s.manager.GetAllSegments(req.RouteId)
+			for _, segId := range segmentIds {
+				response.Segments = append(response.Segments, segId)
+			}
+		} else {
+			response.Status = "node busy"
+		}
+	} else { // case 2 - segment request
+		segment, err := s.manager.GetSegment(req.VideoId, req.SegmentId, req.RouteId, req.IsEdge)
+		if err == nil && segment != nil {
+			segmentID := segment.segmentID
+			response.Status = "segment found"
+			response.SegmentFound = true
+			response.Segments = append(response.Segments, segmentID)
+			glog.Infof("Found segment%s", req.SegmentId)
+		} else {
+			response.Status = "segment not found"
+		}
+	}
+	return response, nil
+}
+
+func (s *EdgeService) canMakeContact(routeId string, start, end float64) bool {
+	s.contactMutex.Lock()
+	defer s.contactMutex.Unlock()
+
+	isBusy := true
+	activeClientCount := 0
+	for _, interval := range s.contactHistory {
+		if end > interval[0] && start < interval[1] {
+			activeClientCount++
+		}
+		if activeClientCount >= s.config.MaxConcurrentRoutes {
+			break
+		}
+	}
+	if activeClientCount < s.config.MaxConcurrentRoutes {
+		s.contactHistory[routeId] = []float64{start, end}
+	}
+	return isBusy
+}

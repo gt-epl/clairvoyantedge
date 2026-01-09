@@ -21,29 +21,29 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type DownloadReply struct {
+type PrefetchReply struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TokenId       int64                  `protobuf:"varint,1,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
+	TokenId       string                 `protobuf:"bytes,1,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
 	SegmentIds    []string               `protobuf:"bytes,2,rep,name=segment_ids,json=segmentIds,proto3" json:"segment_ids,omitempty"` //committed segments
 	EvictedIds    []string               `protobuf:"bytes,3,rep,name=evicted_ids,json=evictedIds,proto3" json:"evicted_ids,omitempty"` //evicted segments
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *DownloadReply) Reset() {
-	*x = DownloadReply{}
+func (x *PrefetchReply) Reset() {
+	*x = PrefetchReply{}
 	mi := &file_pkg_proto_edge_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *DownloadReply) String() string {
+func (x *PrefetchReply) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*DownloadReply) ProtoMessage() {}
+func (*PrefetchReply) ProtoMessage() {}
 
-func (x *DownloadReply) ProtoReflect() protoreflect.Message {
+func (x *PrefetchReply) ProtoReflect() protoreflect.Message {
 	mi := &file_pkg_proto_edge_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -55,110 +55,118 @@ func (x *DownloadReply) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use DownloadReply.ProtoReflect.Descriptor instead.
-func (*DownloadReply) Descriptor() ([]byte, []int) {
+// Deprecated: Use PrefetchReply.ProtoReflect.Descriptor instead.
+func (*PrefetchReply) Descriptor() ([]byte, []int) {
 	return file_pkg_proto_edge_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *DownloadReply) GetTokenId() int64 {
-	if x != nil {
-		return x.TokenId
-	}
-	return 0
-}
-
-func (x *DownloadReply) GetSegmentIds() []string {
-	if x != nil {
-		return x.SegmentIds
-	}
-	return nil
-}
-
-func (x *DownloadReply) GetEvictedIds() []string {
-	if x != nil {
-		return x.EvictedIds
-	}
-	return nil
-}
-
-type DownloadRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	TokenId        string                 `protobuf:"bytes,1,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
-	Segments       []*Segment             `protobuf:"bytes,2,rep,name=segments,proto3" json:"segments,omitempty"`
-	SegmentSources map[string]string      `protobuf:"bytes,3,rep,name=segment_sources,json=segmentSources,proto3" json:"segment_sources,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	ArrivalTime    float64                `protobuf:"fixed64,4,opt,name=arrival_time,json=arrivalTime,proto3" json:"arrival_time,omitempty"`
-	ContactTime    float64                `protobuf:"fixed64,5,opt,name=contact_time,json=contactTime,proto3" json:"contact_time,omitempty"`
-	ContactPoints  []*Coordinate          `protobuf:"bytes,6,rep,name=contact_points,json=contactPoints,proto3" json:"contact_points,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *DownloadRequest) Reset() {
-	*x = DownloadRequest{}
-	mi := &file_pkg_proto_edge_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DownloadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DownloadRequest) ProtoMessage() {}
-
-func (x *DownloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pkg_proto_edge_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DownloadRequest.ProtoReflect.Descriptor instead.
-func (*DownloadRequest) Descriptor() ([]byte, []int) {
-	return file_pkg_proto_edge_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *DownloadRequest) GetTokenId() string {
+func (x *PrefetchReply) GetTokenId() string {
 	if x != nil {
 		return x.TokenId
 	}
 	return ""
 }
 
-func (x *DownloadRequest) GetSegments() []*Segment {
+func (x *PrefetchReply) GetSegmentIds() []string {
+	if x != nil {
+		return x.SegmentIds
+	}
+	return nil
+}
+
+func (x *PrefetchReply) GetEvictedIds() []string {
+	if x != nil {
+		return x.EvictedIds
+	}
+	return nil
+}
+
+type PrefetchRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	TokenId        string                 `protobuf:"bytes,1,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
+	VideoId        string                 `protobuf:"bytes,2,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
+	Segments       []*Segment             `protobuf:"bytes,3,rep,name=segments,proto3" json:"segments,omitempty"`
+	SegmentSources map[string]string      `protobuf:"bytes,4,rep,name=segment_sources,json=segmentSources,proto3" json:"segment_sources,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	ArrivalTime    float64                `protobuf:"fixed64,5,opt,name=arrival_time,json=arrivalTime,proto3" json:"arrival_time,omitempty"`
+	ContactTime    float64                `protobuf:"fixed64,6,opt,name=contact_time,json=contactTime,proto3" json:"contact_time,omitempty"`
+	ContactPoints  []*Coordinate          `protobuf:"bytes,7,rep,name=contact_points,json=contactPoints,proto3" json:"contact_points,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *PrefetchRequest) Reset() {
+	*x = PrefetchRequest{}
+	mi := &file_pkg_proto_edge_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrefetchRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrefetchRequest) ProtoMessage() {}
+
+func (x *PrefetchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pkg_proto_edge_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrefetchRequest.ProtoReflect.Descriptor instead.
+func (*PrefetchRequest) Descriptor() ([]byte, []int) {
+	return file_pkg_proto_edge_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *PrefetchRequest) GetTokenId() string {
+	if x != nil {
+		return x.TokenId
+	}
+	return ""
+}
+
+func (x *PrefetchRequest) GetVideoId() string {
+	if x != nil {
+		return x.VideoId
+	}
+	return ""
+}
+
+func (x *PrefetchRequest) GetSegments() []*Segment {
 	if x != nil {
 		return x.Segments
 	}
 	return nil
 }
 
-func (x *DownloadRequest) GetSegmentSources() map[string]string {
+func (x *PrefetchRequest) GetSegmentSources() map[string]string {
 	if x != nil {
 		return x.SegmentSources
 	}
 	return nil
 }
 
-func (x *DownloadRequest) GetArrivalTime() float64 {
+func (x *PrefetchRequest) GetArrivalTime() float64 {
 	if x != nil {
 		return x.ArrivalTime
 	}
 	return 0
 }
 
-func (x *DownloadRequest) GetContactTime() float64 {
+func (x *PrefetchRequest) GetContactTime() float64 {
 	if x != nil {
 		return x.ContactTime
 	}
 	return 0
 }
 
-func (x *DownloadRequest) GetContactPoints() []*Coordinate {
+func (x *PrefetchRequest) GetContactPoints() []*Coordinate {
 	if x != nil {
 		return x.ContactPoints
 	}
@@ -168,10 +176,12 @@ func (x *DownloadRequest) GetContactPoints() []*Coordinate {
 type SegmentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SegmentId     string                 `protobuf:"bytes,1,opt,name=segment_id,json=segmentId,proto3" json:"segment_id,omitempty"`
-	StartTime     float64                `protobuf:"fixed64,2,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
-	EndTime       float64                `protobuf:"fixed64,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
-	RouteId       int64                  `protobuf:"varint,4,opt,name=route_id,json=routeId,proto3" json:"route_id,omitempty"`
-	Remove        bool                   `protobuf:"varint,5,opt,name=remove,proto3" json:"remove,omitempty"` // disconnection request for the client / route.
+	VideoId       string                 `protobuf:"bytes,2,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
+	RouteId       string                 `protobuf:"bytes,3,opt,name=route_id,json=routeId,proto3" json:"route_id,omitempty"`
+	StartTime     float64                `protobuf:"fixed64,4,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime       float64                `protobuf:"fixed64,5,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	Remove        bool                   `protobuf:"varint,6,opt,name=remove,proto3" json:"remove,omitempty"`               // disconnection request for the client / route.
+	IsEdge        bool                   `protobuf:"varint,7,opt,name=is_edge,json=isEdge,proto3" json:"is_edge,omitempty"` // true if the segment is being prefetched by edge node, otherwise false when client requests the segment.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -213,6 +223,20 @@ func (x *SegmentRequest) GetSegmentId() string {
 	return ""
 }
 
+func (x *SegmentRequest) GetVideoId() string {
+	if x != nil {
+		return x.VideoId
+	}
+	return ""
+}
+
+func (x *SegmentRequest) GetRouteId() string {
+	if x != nil {
+		return x.RouteId
+	}
+	return ""
+}
+
 func (x *SegmentRequest) GetStartTime() float64 {
 	if x != nil {
 		return x.StartTime
@@ -227,13 +251,6 @@ func (x *SegmentRequest) GetEndTime() float64 {
 	return 0
 }
 
-func (x *SegmentRequest) GetRouteId() int64 {
-	if x != nil {
-		return x.RouteId
-	}
-	return 0
-}
-
 func (x *SegmentRequest) GetRemove() bool {
 	if x != nil {
 		return x.Remove
@@ -241,10 +258,18 @@ func (x *SegmentRequest) GetRemove() bool {
 	return false
 }
 
+func (x *SegmentRequest) GetIsEdge() bool {
+	if x != nil {
+		return x.IsEdge
+	}
+	return false
+}
+
 type SegmentResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	Segments      []string               `protobuf:"bytes,2,rep,name=segments,proto3" json:"segments,omitempty"`
+	SegmentFound  bool                   `protobuf:"varint,2,opt,name=segment_found,json=segmentFound,proto3" json:"segment_found,omitempty"`
+	Segments      []string               `protobuf:"bytes,3,rep,name=segments,proto3" json:"segments,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -286,6 +311,13 @@ func (x *SegmentResponse) GetStatus() string {
 	return ""
 }
 
+func (x *SegmentResponse) GetSegmentFound() bool {
+	if x != nil {
+		return x.SegmentFound
+	}
+	return false
+}
+
 func (x *SegmentResponse) GetSegments() []string {
 	if x != nil {
 		return x.Segments
@@ -298,38 +330,41 @@ var File_pkg_proto_edge_proto protoreflect.FileDescriptor
 const file_pkg_proto_edge_proto_rawDesc = "" +
 	"\n" +
 	"\x14pkg/proto/edge.proto\x12\x05proto\x1a\x16pkg/proto/shared.proto\"l\n" +
-	"\rDownloadReply\x12\x19\n" +
-	"\btoken_id\x18\x01 \x01(\x03R\atokenId\x12\x1f\n" +
+	"\rPrefetchReply\x12\x19\n" +
+	"\btoken_id\x18\x01 \x01(\tR\atokenId\x12\x1f\n" +
 	"\vsegment_ids\x18\x02 \x03(\tR\n" +
 	"segmentIds\x12\x1f\n" +
 	"\vevicted_ids\x18\x03 \x03(\tR\n" +
-	"evictedIds\"\xf0\x02\n" +
-	"\x0fDownloadRequest\x12\x19\n" +
-	"\btoken_id\x18\x01 \x01(\tR\atokenId\x12*\n" +
-	"\bsegments\x18\x02 \x03(\v2\x0e.proto.SegmentR\bsegments\x12S\n" +
-	"\x0fsegment_sources\x18\x03 \x03(\v2*.proto.DownloadRequest.SegmentSourcesEntryR\x0esegmentSources\x12!\n" +
-	"\farrival_time\x18\x04 \x01(\x01R\varrivalTime\x12!\n" +
-	"\fcontact_time\x18\x05 \x01(\x01R\vcontactTime\x128\n" +
-	"\x0econtact_points\x18\x06 \x03(\v2\x11.proto.CoordinateR\rcontactPoints\x1aA\n" +
+	"evictedIds\"\x8b\x03\n" +
+	"\x0fPrefetchRequest\x12\x19\n" +
+	"\btoken_id\x18\x01 \x01(\tR\atokenId\x12\x19\n" +
+	"\bvideo_id\x18\x02 \x01(\tR\avideoId\x12*\n" +
+	"\bsegments\x18\x03 \x03(\v2\x0e.proto.SegmentR\bsegments\x12S\n" +
+	"\x0fsegment_sources\x18\x04 \x03(\v2*.proto.PrefetchRequest.SegmentSourcesEntryR\x0esegmentSources\x12!\n" +
+	"\farrival_time\x18\x05 \x01(\x01R\varrivalTime\x12!\n" +
+	"\fcontact_time\x18\x06 \x01(\x01R\vcontactTime\x128\n" +
+	"\x0econtact_points\x18\a \x03(\v2\x11.proto.CoordinateR\rcontactPoints\x1aA\n" +
 	"\x13SegmentSourcesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9c\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd0\x01\n" +
 	"\x0eSegmentRequest\x12\x1d\n" +
 	"\n" +
-	"segment_id\x18\x01 \x01(\tR\tsegmentId\x12\x1d\n" +
+	"segment_id\x18\x01 \x01(\tR\tsegmentId\x12\x19\n" +
+	"\bvideo_id\x18\x02 \x01(\tR\avideoId\x12\x19\n" +
+	"\broute_id\x18\x03 \x01(\tR\arouteId\x12\x1d\n" +
 	"\n" +
-	"start_time\x18\x02 \x01(\x01R\tstartTime\x12\x19\n" +
-	"\bend_time\x18\x03 \x01(\x01R\aendTime\x12\x19\n" +
-	"\broute_id\x18\x04 \x01(\x03R\arouteId\x12\x16\n" +
-	"\x06remove\x18\x05 \x01(\bR\x06remove\"E\n" +
+	"start_time\x18\x04 \x01(\x01R\tstartTime\x12\x19\n" +
+	"\bend_time\x18\x05 \x01(\x01R\aendTime\x12\x16\n" +
+	"\x06remove\x18\x06 \x01(\bR\x06remove\x12\x17\n" +
+	"\ais_edge\x18\a \x01(\bR\x06isEdge\"j\n" +
 	"\x0fSegmentResponse\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06status\x12\x1a\n" +
-	"\bsegments\x18\x02 \x03(\tR\bsegments2\x90\x01\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\x12#\n" +
+	"\rsegment_found\x18\x02 \x01(\bR\fsegmentFound\x12\x1a\n" +
+	"\bsegments\x18\x03 \x03(\tR\bsegments2\x91\x01\n" +
+	"\vEdgeService\x12E\n" +
+	"\x15HandlePrefetchRequest\x12\x16.proto.PrefetchRequest\x1a\x14.proto.PrefetchReply\x12;\n" +
 	"\n" +
-	"EdgeServer\x12E\n" +
-	"\x15HandleDownloadRequest\x12\x16.proto.DownloadRequest\x1a\x14.proto.DownloadReply\x12;\n" +
-	"\n" +
-	"getSegment\x12\x15.proto.SegmentRequest\x1a\x16.proto.SegmentResponseB4Z2github.gatech.edu/cs-epl/clairvoyantedge/pkg/protob\x06proto3"
+	"GetSegment\x12\x15.proto.SegmentRequest\x1a\x16.proto.SegmentResponseB4Z2github.gatech.edu/cs-epl/clairvoyantedge/pkg/protob\x06proto3"
 
 var (
 	file_pkg_proto_edge_proto_rawDescOnce sync.Once
@@ -345,22 +380,22 @@ func file_pkg_proto_edge_proto_rawDescGZIP() []byte {
 
 var file_pkg_proto_edge_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_pkg_proto_edge_proto_goTypes = []any{
-	(*DownloadReply)(nil),   // 0: proto.DownloadReply
-	(*DownloadRequest)(nil), // 1: proto.DownloadRequest
+	(*PrefetchReply)(nil),   // 0: proto.PrefetchReply
+	(*PrefetchRequest)(nil), // 1: proto.PrefetchRequest
 	(*SegmentRequest)(nil),  // 2: proto.SegmentRequest
 	(*SegmentResponse)(nil), // 3: proto.SegmentResponse
-	nil,                     // 4: proto.DownloadRequest.SegmentSourcesEntry
+	nil,                     // 4: proto.PrefetchRequest.SegmentSourcesEntry
 	(*Segment)(nil),         // 5: proto.Segment
 	(*Coordinate)(nil),      // 6: proto.Coordinate
 }
 var file_pkg_proto_edge_proto_depIdxs = []int32{
-	5, // 0: proto.DownloadRequest.segments:type_name -> proto.Segment
-	4, // 1: proto.DownloadRequest.segment_sources:type_name -> proto.DownloadRequest.SegmentSourcesEntry
-	6, // 2: proto.DownloadRequest.contact_points:type_name -> proto.Coordinate
-	1, // 3: proto.EdgeServer.HandleDownloadRequest:input_type -> proto.DownloadRequest
-	2, // 4: proto.EdgeServer.getSegment:input_type -> proto.SegmentRequest
-	0, // 5: proto.EdgeServer.HandleDownloadRequest:output_type -> proto.DownloadReply
-	3, // 6: proto.EdgeServer.getSegment:output_type -> proto.SegmentResponse
+	5, // 0: proto.PrefetchRequest.segments:type_name -> proto.Segment
+	4, // 1: proto.PrefetchRequest.segment_sources:type_name -> proto.PrefetchRequest.SegmentSourcesEntry
+	6, // 2: proto.PrefetchRequest.contact_points:type_name -> proto.Coordinate
+	1, // 3: proto.EdgeService.HandlePrefetchRequest:input_type -> proto.PrefetchRequest
+	2, // 4: proto.EdgeService.GetSegment:input_type -> proto.SegmentRequest
+	0, // 5: proto.EdgeService.HandlePrefetchRequest:output_type -> proto.PrefetchReply
+	3, // 6: proto.EdgeService.GetSegment:output_type -> proto.SegmentResponse
 	5, // [5:7] is the sub-list for method output_type
 	3, // [3:5] is the sub-list for method input_type
 	3, // [3:3] is the sub-list for extension type_name

@@ -29,7 +29,7 @@ const (
 
 	// NOTE: need to test the sensitivity of the book keeping mode.
 	BookKeepingModeRecent    string = "recent"    // keeps only the most recent source of segment.
-	BookKeepingModeEvictions string = "evictions" // keeps all sources of segment, but evicts segments based on sendPrefetchAssignment response from node.
+	BookKeepingModeEvictions string = "evictions" // keeps all sources of segment, removing sources based on sendPrefetchAssignment response from node when EdgeConfig.ProcastinationProportion is 0.
 )
 
 type MetadataManager struct {
@@ -182,7 +182,7 @@ There are 5 possible ways to connect nodes:
 4. Local: No nodes are connected.
 5. NoCache: no cache is used. To test the sensitivity to cache size. This indicates a zero-size cache.
 */
-func (v *VideoInfo) getOptimalSegmentSourceNode(targetNodeID string, segmentID string, neighborNodes []NodeContactDetails) string {
+func (v *VideoInfo) GetOptimalSegmentSourceNode(targetNodeID string, segmentID string, neighborNodes []NodeContactDetails) string {
 
 	switch v.segmentSourceSelectionMode {
 
@@ -262,7 +262,7 @@ There are 2 implementations.
 1. BookKeepingModeRecent: keeps only the most recent source of segment.
 2. BookKeepingModeEvictions: keeps all sources of segment, but evicts segments based on sendPrefetchAssignment response from node.
 */
-func (vi *VideoInfo) updateSegmentSourceMap(targetNodeID string, committedSegments []string, evictedSegments []string) {
+func (vi *VideoInfo) UpdateSegmentSourceMap(targetNodeID string, committedSegments []string, evictedSegments []string) {
 
 	switch vi.bookKeepingMode {
 	case BookKeepingModeRecent:
@@ -270,6 +270,7 @@ func (vi *VideoInfo) updateSegmentSourceMap(targetNodeID string, committedSegmen
 			vi.segmentIDToSourceMap[segId] = []string{targetNodeID}
 		}
 	case BookKeepingModeEvictions:
+		// TODO: this does not work with procrastination logic. We need an out of band mechanism to track evicted segments from nodes.
 		for _, segId := range committedSegments {
 			vi.segmentIDToSourceMap[segId] = append(vi.segmentIDToSourceMap[segId], targetNodeID)
 		}

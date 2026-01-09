@@ -12,6 +12,8 @@ type ClockService struct {
 	proto.UnimplementedClockServiceServer
 	mu          sync.Mutex
 	currentTime float64
+
+	updateChannel chan float64
 }
 
 func NewClockService() *ClockService {
@@ -24,6 +26,7 @@ func (s *ClockService) UpdateClock(ctx context.Context, req *proto.ClockUpdateRe
 
 	oldTime := s.currentTime
 	s.currentTime = req.GetNewClock()
+	s.updateChannel <- s.currentTime
 
 	return &proto.ClockUpdateReply{OldClock: oldTime}, nil
 }
@@ -33,4 +36,8 @@ func (s *ClockService) GetCurrentTime() float64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.currentTime
+}
+
+func (s *ClockService) GetUpdateChannel() chan float64 {
+	return s.updateChannel
 }

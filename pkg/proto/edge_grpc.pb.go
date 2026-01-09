@@ -19,139 +19,139 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	EdgeServer_HandleDownloadRequest_FullMethodName = "/proto.EdgeServer/HandleDownloadRequest"
-	EdgeServer_GetSegment_FullMethodName            = "/proto.EdgeServer/getSegment"
+	EdgeService_HandlePrefetchRequest_FullMethodName = "/proto.EdgeService/HandlePrefetchRequest"
+	EdgeService_GetSegment_FullMethodName            = "/proto.EdgeService/GetSegment"
 )
 
-// EdgeServerClient is the client API for EdgeServer service.
+// EdgeServiceClient is the client API for EdgeService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
-type EdgeServerClient interface {
-	HandleDownloadRequest(ctx context.Context, in *DownloadRequest, opts ...grpc.CallOption) (*DownloadReply, error)
+type EdgeServiceClient interface {
+	HandlePrefetchRequest(ctx context.Context, in *PrefetchRequest, opts ...grpc.CallOption) (*PrefetchReply, error)
 	GetSegment(ctx context.Context, in *SegmentRequest, opts ...grpc.CallOption) (*SegmentResponse, error)
 }
 
-type edgeServerClient struct {
+type edgeServiceClient struct {
 	cc grpc.ClientConnInterface
 }
 
-func NewEdgeServerClient(cc grpc.ClientConnInterface) EdgeServerClient {
-	return &edgeServerClient{cc}
+func NewEdgeServiceClient(cc grpc.ClientConnInterface) EdgeServiceClient {
+	return &edgeServiceClient{cc}
 }
 
-func (c *edgeServerClient) HandleDownloadRequest(ctx context.Context, in *DownloadRequest, opts ...grpc.CallOption) (*DownloadReply, error) {
+func (c *edgeServiceClient) HandlePrefetchRequest(ctx context.Context, in *PrefetchRequest, opts ...grpc.CallOption) (*PrefetchReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(DownloadReply)
-	err := c.cc.Invoke(ctx, EdgeServer_HandleDownloadRequest_FullMethodName, in, out, cOpts...)
+	out := new(PrefetchReply)
+	err := c.cc.Invoke(ctx, EdgeService_HandlePrefetchRequest_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *edgeServerClient) GetSegment(ctx context.Context, in *SegmentRequest, opts ...grpc.CallOption) (*SegmentResponse, error) {
+func (c *edgeServiceClient) GetSegment(ctx context.Context, in *SegmentRequest, opts ...grpc.CallOption) (*SegmentResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SegmentResponse)
-	err := c.cc.Invoke(ctx, EdgeServer_GetSegment_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, EdgeService_GetSegment_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// EdgeServerServer is the server API for EdgeServer service.
-// All implementations must embed UnimplementedEdgeServerServer
+// EdgeServiceServer is the server API for EdgeService service.
+// All implementations must embed UnimplementedEdgeServiceServer
 // for forward compatibility.
-type EdgeServerServer interface {
-	HandleDownloadRequest(context.Context, *DownloadRequest) (*DownloadReply, error)
+type EdgeServiceServer interface {
+	HandlePrefetchRequest(context.Context, *PrefetchRequest) (*PrefetchReply, error)
 	GetSegment(context.Context, *SegmentRequest) (*SegmentResponse, error)
-	mustEmbedUnimplementedEdgeServerServer()
+	mustEmbedUnimplementedEdgeServiceServer()
 }
 
-// UnimplementedEdgeServerServer must be embedded to have
+// UnimplementedEdgeServiceServer must be embedded to have
 // forward compatible implementations.
 //
 // NOTE: this should be embedded by value instead of pointer to avoid a nil
 // pointer dereference when methods are called.
-type UnimplementedEdgeServerServer struct{}
+type UnimplementedEdgeServiceServer struct{}
 
-func (UnimplementedEdgeServerServer) HandleDownloadRequest(context.Context, *DownloadRequest) (*DownloadReply, error) {
-	return nil, status.Error(codes.Unimplemented, "method HandleDownloadRequest not implemented")
+func (UnimplementedEdgeServiceServer) HandlePrefetchRequest(context.Context, *PrefetchRequest) (*PrefetchReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method HandlePrefetchRequest not implemented")
 }
-func (UnimplementedEdgeServerServer) GetSegment(context.Context, *SegmentRequest) (*SegmentResponse, error) {
+func (UnimplementedEdgeServiceServer) GetSegment(context.Context, *SegmentRequest) (*SegmentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetSegment not implemented")
 }
-func (UnimplementedEdgeServerServer) mustEmbedUnimplementedEdgeServerServer() {}
-func (UnimplementedEdgeServerServer) testEmbeddedByValue()                    {}
+func (UnimplementedEdgeServiceServer) mustEmbedUnimplementedEdgeServiceServer() {}
+func (UnimplementedEdgeServiceServer) testEmbeddedByValue()                     {}
 
-// UnsafeEdgeServerServer may be embedded to opt out of forward compatibility for this service.
-// Use of this interface is not recommended, as added methods to EdgeServerServer will
+// UnsafeEdgeServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to EdgeServiceServer will
 // result in compilation errors.
-type UnsafeEdgeServerServer interface {
-	mustEmbedUnimplementedEdgeServerServer()
+type UnsafeEdgeServiceServer interface {
+	mustEmbedUnimplementedEdgeServiceServer()
 }
 
-func RegisterEdgeServerServer(s grpc.ServiceRegistrar, srv EdgeServerServer) {
-	// If the following call panics, it indicates UnimplementedEdgeServerServer was
+func RegisterEdgeServiceServer(s grpc.ServiceRegistrar, srv EdgeServiceServer) {
+	// If the following call panics, it indicates UnimplementedEdgeServiceServer was
 	// embedded by pointer and is nil.  This will cause panics if an
 	// unimplemented method is ever invoked, so we test this at initialization
 	// time to prevent it from happening at runtime later due to I/O.
 	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
 		t.testEmbeddedByValue()
 	}
-	s.RegisterService(&EdgeServer_ServiceDesc, srv)
+	s.RegisterService(&EdgeService_ServiceDesc, srv)
 }
 
-func _EdgeServer_HandleDownloadRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(DownloadRequest)
+func _EdgeService_HandlePrefetchRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrefetchRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(EdgeServerServer).HandleDownloadRequest(ctx, in)
+		return srv.(EdgeServiceServer).HandlePrefetchRequest(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: EdgeServer_HandleDownloadRequest_FullMethodName,
+		FullMethod: EdgeService_HandlePrefetchRequest_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(EdgeServerServer).HandleDownloadRequest(ctx, req.(*DownloadRequest))
+		return srv.(EdgeServiceServer).HandlePrefetchRequest(ctx, req.(*PrefetchRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _EdgeServer_GetSegment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _EdgeService_GetSegment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SegmentRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(EdgeServerServer).GetSegment(ctx, in)
+		return srv.(EdgeServiceServer).GetSegment(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: EdgeServer_GetSegment_FullMethodName,
+		FullMethod: EdgeService_GetSegment_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(EdgeServerServer).GetSegment(ctx, req.(*SegmentRequest))
+		return srv.(EdgeServiceServer).GetSegment(ctx, req.(*SegmentRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-// EdgeServer_ServiceDesc is the grpc.ServiceDesc for EdgeServer service.
+// EdgeService_ServiceDesc is the grpc.ServiceDesc for EdgeService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
-var EdgeServer_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "proto.EdgeServer",
-	HandlerType: (*EdgeServerServer)(nil),
+var EdgeService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "proto.EdgeService",
+	HandlerType: (*EdgeServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "HandleDownloadRequest",
-			Handler:    _EdgeServer_HandleDownloadRequest_Handler,
+			MethodName: "HandlePrefetchRequest",
+			Handler:    _EdgeService_HandlePrefetchRequest_Handler,
 		},
 		{
-			MethodName: "getSegment",
-			Handler:    _EdgeServer_GetSegment_Handler,
+			MethodName: "GetSegment",
+			Handler:    _EdgeService_GetSegment_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

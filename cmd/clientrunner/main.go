@@ -22,7 +22,7 @@ func main() {
 	configFile := flag.String("config", "./config/client.yaml", "path to client config file")
 	flag.Parse()
 
-	cfg, err := common.LoadClientConfig(*configFile)
+	cfg, err := common.LoadConfig[common.ClientRunnerConfig](*configFile)
 	if err != nil {
 		glog.Fatalf("Failed to load config: %v", err)
 	}
