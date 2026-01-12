@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand"
 	"os"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
@@ -123,7 +124,7 @@ func getFilesInDir(dirName string) []string {
 	}
 	fileNames := make([]string, 0)
 	for _, file := range files {
-		fileNames = append(fileNames, file.Name())
+		fileNames = append(fileNames, filepath.Join(dirName, file.Name()))
 	}
 	rand.Shuffle(len(fileNames), func(i, j int) {
 		fileNames[i], fileNames[j] = fileNames[j], fileNames[i]
@@ -159,12 +160,12 @@ func initializeClients(cfg *common.ClientRunnerConfig, edgeNodes []*common.EdgeN
 	}
 
 	for i := 0; i < cfg.NumUsers; i++ {
-		video := clientrunner.ParseVideo(cfg.VideoFile, videoId)
 		if cfg.Distribution == "zipf" {
 			videoId = "v" + strconv.Itoa(int(zipf.Uint64()+2))
 		} else {
 			videoId = "v" + strconv.Itoa(rand.Intn(cfg.NumVideos)+2)
 		}
+		video := clientrunner.ParseVideo(cfg.VideoFile, videoId)
 		trajectory := clientrunner.NewTrajectory(trajectories[i])
 		conn, err := grpc.NewClient(cfg.ServerAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 		if err != nil {

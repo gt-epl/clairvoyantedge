@@ -36,7 +36,7 @@ func (n *NodeStatus) CanServe(arrivalTime float64, contactTime float64, maxConcu
 	endTime := arrivalTime + contactTime
 	count := 0
 	for _, busyTime := range n.busyTimes {
-		if endTime < busyTime[0] || arrivalTime > busyTime[1] {
+		if arrivalTime <= busyTime[1] && endTime >= busyTime[0] {
 			count++
 			if count > maxConcurrentRoutes {
 				return false
@@ -49,7 +49,26 @@ func (n *NodeStatus) CanServe(arrivalTime float64, contactTime float64, maxConcu
 func (n *NodeStatus) GetAvailableDeliveryBytes(nodeContactDetails NodeContactDetails) float64 {
 	n.mu.Lock()
 	defer n.mu.Unlock()
+
+	numPoints := len(nodeContactDetails.contactPoints)
+
+	if numPoints == 0 {
+		return float64(0)
+	}
+
 	availableBytes := float64(0)
+	for i := 1; i < numPoints; i++ {
+		prevDist := int(nodeContactDetails.contactPoints[i-1].Dist)
+		bw := n.info.GetDownloadSpeedAtDistance(prevDist)
+
+		elapsedTime := nodeContactDetails.contactPoints[i].Time - nodeContactDetails.contactPoints[i-1].Time
+		availableBytes += bw * elapsedTime
+	}
+
+	// handle last point
+	prevDist := int(nodeContactDetails.contactPoints[numPoints-1].Dist)
+	bw := n.info.GetDownloadSpeedAtDistance(prevDist)
+	availableBytes += bw * 1 // 1 second of contact time.
 
 	return availableBytes
 }

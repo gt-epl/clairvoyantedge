@@ -84,7 +84,7 @@ func GetNearestEdgeNode(nodes []*EdgeNode, point Point) (*EdgeNode, float64) {
 	pointCoord := Coord{Lat: point.Lon, Lon: point.Lat}
 
 	minDist := math.MaxFloat64
-	minDistNode := nodes[0]
+	var minDistNode *EdgeNode
 
 	for _, node := range nodes {
 		nodeCoord := Coord{Lat: node.Location.Lon, Lon: node.Location.Lat}
@@ -116,8 +116,14 @@ func LoadModel(filename string) []DistBW {
 			}
 		}
 		dist, err := strconv.ParseInt(rec[0], 10, 64)
-		speed, err := strconv.ParseFloat(rec[1], 64)
-		model = append(model, DistBW{Distance: int(dist), BW: speed})
+		if err != nil {
+			glog.Fatalf("Failed to parse distance: %v", err)
+		}
+		bw, err := strconv.ParseFloat(rec[1], 64)
+		if err != nil {
+			glog.Fatalf("Failed to parse bandwidth: %v", err)
+		}
+		model = append(model, DistBW{Distance: int(dist), BW: bw})
 	}
 	sort.Slice(model, func(i, j int) bool {
 		return model[i].Distance < model[j].Distance
@@ -174,12 +180,11 @@ func LoadEdgeNodes(nodeInfoFile string, nodeLocationFile string) []*EdgeNode {
 		fmt.Println(err)
 	}
 
-	idx := 0
 	for _, node := range edgeNodes {
 		rec, err := r.Read()
 		if err != nil {
 			if err == io.EOF {
-				glog.Fatalf("info file has less rows than location file: %d", idx)
+				glog.Fatalf("info file has less rows than location file")
 				break
 			}
 		}

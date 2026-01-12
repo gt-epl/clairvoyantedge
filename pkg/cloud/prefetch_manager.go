@@ -44,9 +44,10 @@ func NewPrefetchManager(config *common.CloudConfig) *PrefetchManager {
 	edgeNodes := common.LoadEdgeNodes(config.NodeInfoFile, config.NodeLocationFile)
 	for _, node := range edgeNodes {
 		prefetchManager.nodeStatusMap[node.ID] = &NodeStatus{
-			id:        node.ID,
-			info:      node,
-			busyTimes: make([][]float64, 0),
+			id:                 node.ID,
+			info:               node,
+			busyTimes:          make([][]float64, 0),
+			currentAssignments: make(map[string]float64),
 		}
 	}
 
@@ -110,22 +111,22 @@ func (p *PrefetchManager) AssignSegmentsToNodes(videoInfo *VideoInfo, nodes []No
 			contactTime: nodeContactDetail.contactTime,
 		}
 
-		segCount := 0
-		for segmentIdx+segCount < len(segments) {
-			if bytesAvailable < segments[segmentIdx].Size {
-				glog.Infof("Not enough bytes available to assign segment %d to node %s | assigned %d bytes", segmentIdx, nodeContactDetail.ID, assignedBytes)
+		curIdx := segmentIdx
+		for curIdx < len(segments) {
+			if bytesAvailable < segments[curIdx].Size {
+				glog.Infof("Not enough bytes available to assign segment %d to node %s | assigned %d bytes", curIdx, nodeContactDetail.ID, assignedBytes)
 				break
 			}
-			assignedBytes += segments[segmentIdx].Size
-			bytesAvailable -= segments[segmentIdx].Size
+			assignedBytes += segments[curIdx].Size
+			bytesAvailable -= segments[curIdx].Size
 
-			segmentSource := videoInfo.GetOptimalSegmentSourceNode(nodeContactDetail.ID, segments[segmentIdx].ID, nodes)
+			segmentSource := videoInfo.GetOptimalSegmentSourceNode(nodeContactDetail.ID, segments[curIdx].ID, nodes)
 			assignment.segments = append(assignment.segments, Segment{
-				ID:       segments[segmentIdx].ID,
+				ID:       segments[curIdx].ID,
 				Location: segmentSource,
-				Size:     segments[segmentIdx].Size,
+				Size:     segments[curIdx].Size,
 			})
-			segCount++
+			curIdx++
 		}
 
 		// Check 3: filter segments that can be prefetched within the available backhaul bytes within the deadline

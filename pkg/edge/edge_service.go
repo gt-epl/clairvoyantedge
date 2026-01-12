@@ -13,8 +13,7 @@ import (
 type EdgeService struct {
 	proto.UnimplementedEdgeServiceServer
 
-	config       *common.EdgeConfig
-	clockService *common.ClockService
+	config *common.EdgeConfig
 
 	manager *DeliveryManager
 
@@ -24,9 +23,9 @@ type EdgeService struct {
 
 func NewEdgeService(config *common.EdgeConfig, clockService *common.ClockService) *EdgeService {
 	return &EdgeService{
-		config:       config,
-		clockService: clockService,
-		manager:      NewDeliveryManager(config),
+		config:         config,
+		manager:        NewDeliveryManager(config, clockService),
+		contactHistory: make(map[string][]float64),
 	}
 }
 
@@ -38,8 +37,9 @@ thus this function is not invoked concurrently.
 func (s *EdgeService) HandlePrefetchRequest(ctx context.Context, req *proto.PrefetchRequest) (*proto.PrefetchReply, error) {
 
 	routeInfo := &RouteInfo{
-		TokenID: req.TokenId,
-		VideoID: req.VideoId,
+		TokenID:     req.TokenId,
+		VideoID:     req.VideoId,
+		ArrivalTime: req.ArrivalTime,
 	}
 
 	segments := make([]*SegmentInfo, 0)
@@ -50,6 +50,7 @@ func (s *EdgeService) HandlePrefetchRequest(ctx context.Context, req *proto.Pref
 			SourceNodeID: req.SegmentSources[segment.SegmentId],
 		})
 	}
+	routeInfo.Segments = segments
 
 	committedSegments := s.manager.AddRoute(routeInfo)
 
@@ -108,18 +109,20 @@ func (s *EdgeService) canMakeContact(routeId string, start, end float64) bool {
 	s.contactMutex.Lock()
 	defer s.contactMutex.Unlock()
 
-	isBusy := true
+	isBusy := false
 	activeClientCount := 0
 	for _, interval := range s.contactHistory {
 		if end > interval[0] && start < interval[1] {
 			activeClientCount++
 		}
 		if activeClientCount >= s.config.MaxConcurrentRoutes {
+			isBusy = true
 			break
 		}
 	}
-	if activeClientCount < s.config.MaxConcurrentRoutes {
+
+	if !isBusy {
 		s.contactHistory[routeId] = []float64{start, end}
 	}
-	return isBusy
+	return !isBusy
 }

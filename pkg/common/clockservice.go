@@ -13,11 +13,12 @@ type ClockService struct {
 	mu          sync.Mutex
 	currentTime float64
 
-	updateChannel chan float64
+	updateChannels []chan float64
+	updateChMu     sync.Mutex
 }
 
 func NewClockService() *ClockService {
-	return &ClockService{currentTime: 0}
+	return &ClockService{currentTime: 0, updateChannels: make([]chan float64, 0)}
 }
 
 func (s *ClockService) UpdateClock(ctx context.Context, req *proto.ClockUpdateRequest) (*proto.ClockUpdateReply, error) {
@@ -26,7 +27,13 @@ func (s *ClockService) UpdateClock(ctx context.Context, req *proto.ClockUpdateRe
 
 	oldTime := s.currentTime
 	s.currentTime = req.GetNewClock()
-	s.updateChannel <- s.currentTime
+	for _, channel := range s.updateChannels {
+		select {
+		case channel <- s.currentTime:
+		default:
+			// channel is not ready to receive, skip
+		}
+	}
 
 	return &proto.ClockUpdateReply{OldClock: oldTime}, nil
 }
@@ -39,5 +46,9 @@ func (s *ClockService) GetCurrentTime() float64 {
 }
 
 func (s *ClockService) GetUpdateChannel() chan float64 {
-	return s.updateChannel
+	s.updateChMu.Lock()
+	defer s.updateChMu.Unlock()
+	newChannel := make(chan float64)
+	s.updateChannels = append(s.updateChannels, newChannel)
+	return newChannel
 }

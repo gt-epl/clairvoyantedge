@@ -19,7 +19,7 @@ type PriorityQueue []*PriorityQueueItem
 func (pq PriorityQueue) Len() int { return len(pq) }
 
 func (pq PriorityQueue) Less(i, j int) bool {
-	// We want Pop to give us the highest, not lowest, priority so we use greater than here.
+	// We want Pop to give us the lowest priority (min heap).
 	return pq[i].Priority < pq[j].Priority
 }
 

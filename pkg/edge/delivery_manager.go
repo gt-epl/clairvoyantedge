@@ -28,9 +28,10 @@ type RouteInfo struct {
 }
 
 type DeliveryManager struct {
-	nodeID string
-	routes map[string]*RouteInfo
-	cache  *SegmentCache
+	nodeID   string
+	routes   map[string]*RouteInfo
+	routesMu sync.RWMutex
+	cache    *SegmentCache
 
 	prefetchQueue            *common.PriorityQueue
 	prefetchQueueMutex       sync.Mutex
@@ -52,12 +53,12 @@ type DeliveryManager struct {
 	clock *common.ClockService
 }
 
-func NewDeliveryManager(config *common.EdgeConfig) *DeliveryManager {
+func NewDeliveryManager(config *common.EdgeConfig, clockService *common.ClockService) *DeliveryManager {
 	deliveryManager := &DeliveryManager{
 		nodeID:                   config.NodeID,
 		cloudAddress:             config.CloudAddress,
 		missedDeliveryThreshold:  float64(config.MissedDeliveryThreshold),
-		clock:                    common.NewClockService(),
+		clock:                    clockService,
 		routes:                   make(map[string]*RouteInfo),
 		prefetchQueue:            &common.PriorityQueue{},
 		prefetchQueueMutex:       sync.Mutex{},
@@ -87,6 +88,8 @@ Returns all the segment IDs for the given routeId.
 Need to make sure pending prefetches <= current time are completed.
 */
 func (dm *DeliveryManager) GetAllSegments(routeId string) []string {
+	dm.routesMu.RLock()
+	defer dm.routesMu.RUnlock()
 	segments := make([]string, 0)
 
 	if _, ok := dm.routes[routeId]; !ok {
@@ -105,10 +108,12 @@ Returns the segment metadata for the given segmentID and routeId for client deli
 The same function is used for missed delivery scenario where the subsequent node prefetches the segment. This is indicated by isEdge flag.
 */
 func (dm *DeliveryManager) GetSegment(videoID string, segmentID string, routeID string, isEdge bool) (*SegmentMetadata, error) {
+	dm.routesMu.RLock()
 	if _, ok := dm.routes[routeID]; !ok {
 		glog.Errorf("Route %s not found", routeID)
 		return nil, errors.New("route not found")
 	}
+	dm.routesMu.RUnlock()
 
 	segment, hasSegment := dm.cache.HasSegment(videoID, segmentID)
 	if !hasSegment {
@@ -131,13 +136,15 @@ Returns the segments committed for delivery by the edge node along with those ev
   - smaller time left => less procrastination delay.
 
 NOTE:
-1. This function is not thread safe.
+1. We do not expect concurrent AddRoute calls for the same TokenID.
 */
 func (dm *DeliveryManager) AddRoute(routeInfo *RouteInfo) []string {
 
+	dm.routesMu.Lock()
 	if _, ok := dm.routes[routeInfo.TokenID]; !ok {
 		dm.routes[routeInfo.TokenID] = routeInfo
 	}
+	dm.routesMu.Unlock()
 
 	availableSpace := dm.cache.GetAvailableFreeSpace() - dm.pendingPrefetchSize
 
@@ -171,7 +178,7 @@ func (dm *DeliveryManager) AddRoute(routeInfo *RouteInfo) []string {
 		sizeIncEstimate += segment.Size
 	}
 	glog.Infof("Delivery Manager expected to commit %d segments amounting to %d bytes", len(committedSegmentsEstimate), sizeIncEstimate)
-	dm.routes[routeInfo.TokenID].Segments = committedSegmentsEstimate
+	routeInfo.Segments = committedSegmentsEstimate
 	dm.enqueueForPrefetch(routeInfo.TokenID)
 	return committedSegmentIDs
 
@@ -223,7 +230,9 @@ func (dm *DeliveryManager) prefetchRoutine() {
 			if tokenID == "" {
 				break
 			}
+			dm.routesMu.RLock()
 			routeInfo, _ := dm.routes[tokenID]
+			dm.routesMu.RUnlock()
 			totalPrefetchSegSize := int64(0)
 			for _, segment := range routeInfo.Segments {
 				_, isSegmentLocal := dm.cache.HasSegment(routeInfo.VideoID, segment.ID)
@@ -331,7 +340,7 @@ func (dm *DeliveryManager) dequeueForPrefetch(currentTime float64) string {
 		return ""
 	}
 	item := dm.prefetchQueue.Top().(*common.PriorityQueueItem)
-	if item.Priority >= int64(currentTime) {
+	if item.Priority <= int64(currentTime) {
 		heap.Pop(dm.prefetchQueue)
 		return item.Value.(string)
 	}
@@ -340,6 +349,11 @@ func (dm *DeliveryManager) dequeueForPrefetch(currentTime float64) string {
 
 func (dm *DeliveryManager) OverdueRouteMonitor() {
 
+	conn, err := grpc.NewClient(dm.cloudAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		glog.Fatalf("Failed to connect to cloud at %s: %v", dm.cloudAddress, err)
+		return
+	}
 	timeUpdateChannel := dm.clock.GetUpdateChannel()
 	for currentTime := range timeUpdateChannel {
 		overdueRoutes := dm.getOverdueRoutes(currentTime, dm.missedDeliveryThreshold)
@@ -356,12 +370,6 @@ func (dm *DeliveryManager) OverdueRouteMonitor() {
 				Segments: segments,
 				NodeId:   dm.nodeID,
 			}
-			conn, err := grpc.NewClient(dm.cloudAddress, grpc.WithTransportCredentials(insecure.NewCredentials()))
-			if err != nil {
-				glog.Errorf("Failed to connect to cloud at %s: %v", dm.cloudAddress, err)
-				continue
-			}
-			defer conn.Close()
 			client := proto.NewCVServiceClient(conn)
 			_, err = client.HandleCVRequest(context.Background(), &proto.CVRequest{
 				Request: &proto.CVRequest_Misseddeliveryrequest{
@@ -373,10 +381,13 @@ func (dm *DeliveryManager) OverdueRouteMonitor() {
 			}
 		}
 	}
+	conn.Close()
 }
 
 func (dm *DeliveryManager) getOverdueRoutes(currentTime float64, threshold float64) []*RouteInfo {
 	routes := make([]*RouteInfo, 0)
+	dm.routesMu.RLock()
+	defer dm.routesMu.RUnlock()
 	for _, routeInfo := range dm.routes {
 
 		deadline := routeInfo.ArrivalTime + threshold

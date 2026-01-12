@@ -10,15 +10,15 @@ Also contains metadata pertaining to segment source selection and book keeping.
 
 import (
 	"context"
+	"math"
 	"math/rand"
+	"slices"
 	"strconv"
 
 	"github.com/golang/glog"
 	"github.com/redis/go-redis/v9"
 	"github.gatech.edu/cs-epl/clairvoyantedge/pkg/proto"
 )
-
-var ctx = context.Background()
 
 const (
 	SegmentRetrievalModeAll2All string = "all2all"
@@ -36,10 +36,18 @@ type MetadataManager struct {
 	redisClient *redis.Client
 }
 
+type ContactPoint struct {
+	Dist float64
+	Lat  float64
+	Lon  float64
+	Time float64
+}
+
 type NodeContactDetails struct {
-	ID          string
-	arrivalTime float64 // timestamp in the route file.
-	contactTime float64 // timestamp in the route file.
+	ID            string
+	arrivalTime   float64 // timestamp in the route file.
+	contactTime   float64 // timestamp in the route file.
+	contactPoints []ContactPoint
 }
 
 type Segment struct {
@@ -71,6 +79,7 @@ func NewMetadataManager(redisAddress string) *MetadataManager {
 }
 
 func (n *MetadataManager) GetVideoInfo(videoID string, segmentSourceSelectionMode string, bookKeepingMode string) *VideoInfo {
+	ctx := context.Background()
 	segment_names, err := n.redisClient.LRange(ctx, videoID, 0, -1).Result()
 	if err != nil {
 		glog.Errorf("Error getting segment names: %v", err)
@@ -85,9 +94,20 @@ func (n *MetadataManager) GetVideoInfo(videoID string, segmentSourceSelectionMod
 			return nil
 		}
 		popularity_score, err := strconv.ParseFloat(segment_map["popularity_score"], 64)
+		if err != nil {
+			glog.Errorf("Error getting popularity score: %v", err)
+			return nil
+		}
 		size, err := strconv.ParseFloat(segment_map["size"], 64)
+		if err != nil {
+			glog.Errorf("Error getting size: %v", err)
+			return nil
+		}
 		last_accessed, err := strconv.ParseInt(segment_map["last_accessed"], 10, 64)
-
+		if err != nil {
+			glog.Errorf("Error getting last accessed: %v", err)
+			return nil
+		}
 		segment := Segment{
 			ID:              segment_name,
 			PopularityScore: popularity_score,
@@ -109,68 +129,86 @@ func (n *MetadataManager) GetVideoInfo(videoID string, segmentSourceSelectionMod
 
 /*
 Returns a series of nodes corresponding to the route.
+NOTE:
+- We may encounter the same node multiple times in the route. This code handles this by recording it the NodeContactDetails array.
+- a single point per node results in 0 contact time, so we bound contact time to 1 second.
 */
 func (n *MetadataManager) GetNearestNodes(route *proto.Route) []NodeContactDetails {
 
-	nodenames := make([]string, 0)
+	// Define the type as a slice of tuples, i.e., structs with string and float64
+	type nodeTuple struct {
+		NodeID       string
+		ContactPoint ContactPoint
+	}
+	nodeTuples := make([]nodeTuple, 0)
 	for _, point := range route.Points {
-		nearestNode := n.getNearestNode(point)
-		nodenames = append(nodenames, nearestNode)
+		nearestNodeID, dist := n.getNearestNode(point)
+		nodeTuples = append(nodeTuples, nodeTuple{NodeID: nearestNodeID, ContactPoint: ContactPoint{Dist: dist, Lat: point.X, Lon: point.Y, Time: point.Time}})
 	}
 
 	emptyNode := NodeContactDetails{ID: "", arrivalTime: 0, contactTime: 0}
-	lastNode := emptyNode
+	prevNode := emptyNode
 	nodes := make([]NodeContactDetails, 0)
 
-	// process series of nodes to obain for each node-arrival and contact times
-	for i, nodename := range nodenames {
+	// process series of nodes to obtain for each node-arrival and contact times
+	for i, nodeTuple := range nodeTuples {
 
-		if lastNode.ID == "" && nodename != "" {
-			lastNode = NodeContactDetails{ID: nodename, arrivalTime: route.Points[i].Time}
+		if nodeTuple.NodeID != prevNode.ID { // node changed
+
+			if prevNode.ID != emptyNode.ID {
+				prevNode.contactTime = math.Max(route.Points[i].Time-prevNode.arrivalTime, 1)
+				nodes = append(nodes, prevNode)
+			}
+
+			if nodeTuple.NodeID != emptyNode.ID {
+				prevNode = NodeContactDetails{ID: nodeTuple.NodeID, arrivalTime: route.Points[i].Time, contactPoints: make([]ContactPoint, 0)}
+			} else {
+				prevNode = emptyNode
+			}
 		}
 
-		if nodename != lastNode.ID {
-			lastNode.contactTime = route.Points[i].Time - lastNode.arrivalTime
-			nodes = append(nodes, lastNode)
-			if nodename != "" {
-				lastNode = NodeContactDetails{ID: nodename, arrivalTime: route.Points[i].Time}
-			} else {
-				lastNode = emptyNode
-			}
+		// add contact point to current node
+		if nodeTuple.NodeID != emptyNode.ID {
+			// at the end of for loop, nodeTuple.NodeID is the prev node
+			prevNode.contactPoints = append(prevNode.contactPoints, nodeTuple.ContactPoint)
 		}
 	}
 
-	// Don't forget the last node
-	if lastNode.ID != "" {
-		lastNode.contactTime = route.Points[len(route.Points)-1].Time - lastNode.arrivalTime
-		nodes = append(nodes, lastNode)
+	// Don't forget the prev node
+	if prevNode.ID != emptyNode.ID {
+		prevNode.contactTime = math.Max(route.Points[len(route.Points)-1].Time-prevNode.arrivalTime, 1)
+		nodes = append(nodes, prevNode)
 	}
 
 	return nodes
 }
 
 const (
-	radius = float64(30) // 30 meters
+	MMWAVE_RANGE = float64(30) // 30 meters
 )
 
-func (n *MetadataManager) getNearestNode(point *proto.Coordinate) string {
+/*
+Returns the nearest node and the distance to the node.
+*/
+func (n *MetadataManager) getNearestNode(point *proto.Coordinate) (string, float64) {
 	key := "nodes"
+	ctx := context.Background()
 
 	query := &redis.GeoRadiusQuery{
-		Radius:    radius,
+		Radius:    MMWAVE_RANGE,
 		Unit:      "m",
-		WithDist:  false,
+		WithDist:  true,
 		WithCoord: false,
 	}
 
-	members, err := n.redisClient.GeoRadius(ctx, key, point.X, point.Y, query).Result()
+	members, err := n.redisClient.GeoRadius(ctx, key, point.Y, point.X, query).Result()
 	if err != nil {
 		glog.Errorf("Error getting nearest node: %v", err)
 	}
 	if len(members) == 0 {
-		return ""
+		return "", -1
 	}
-	return members[0].Name
+	return members[0].Name, members[0].Dist
 }
 
 /*
@@ -275,7 +313,9 @@ func (vi *VideoInfo) UpdateSegmentSourceMap(targetNodeID string, committedSegmen
 			vi.segmentIDToSourceMap[segId] = append(vi.segmentIDToSourceMap[segId], targetNodeID)
 		}
 		for _, segId := range evictedSegments {
-			delete(vi.segmentIDToSourceMap, segId)
+			if i := slices.Index(vi.segmentIDToSourceMap[segId], targetNodeID); i != -1 {
+				vi.segmentIDToSourceMap[segId] = slices.Delete(vi.segmentIDToSourceMap[segId], i, i+1)
+			}
 		}
 	}
 

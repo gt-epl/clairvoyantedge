@@ -101,15 +101,18 @@ func (cache *SegmentCache) SegmentDeliveryStatus(videoID string, segmentID strin
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	segmentKey := fmt.Sprintf("%s_%s", videoID, segmentID)
-	var segment *SegmentMetadata
-	if segment, ok := cache.segmentMap[segmentKey]; !ok {
-		glog.Warningf("segment %s not in cache")
+	segment, keyExists := cache.segmentMap[segmentKey]
+	if !keyExists {
+		glog.Warningf("segment %s not in cache", segmentKey)
 		return SegmentDelivered
-	} else if _, ok := segment.routeStatusMap[routeID]; !ok {
+	}
+	segmentStatus, routeStatusExists := segment.routeStatusMap[routeID]
+	if !routeStatusExists {
 		glog.Warningf("no such (segment,route) (%s,%s) in cache", segmentKey, routeID)
 		return SegmentDelivered
 	}
-	return segment.routeStatusMap[routeID]
+
+	return segmentStatus
 }
 
 /*
@@ -256,7 +259,7 @@ func (cache *SegmentCache) isSegmentCacheFull(excess int64) ([]string, bool) {
 }
 
 func (cache *SegmentCache) addEvent(videoID string, segmentID string, routeID string, eventType int) {
-	glog.Infof("[extended_utilites][cache_event][%s,%s,%s,%d,%d]\n",
+	glog.Infof("[extended_utilites][cache_event][%s,%s,%s,%d,%d,%d]\n",
 		videoID, segmentID, routeID, eventType, cache.curRealTS(), cache.size-cache.GetAvailableFreeSpace())
 
 	cache.events = append(cache.events, Event{
@@ -279,7 +282,7 @@ func (cache *SegmentCache) addToEvictable(curSeg *SegmentMetadata) {
 	segmentKey := fmt.Sprintf("%s_%s", curSeg.videoID, curSeg.segmentID)
 	switch cache.cachePolicy {
 	case LRU: // MRU segment (earliest timestamp) is in the front of the evictable list
-		var idx int
+		idx := len(cache.evictable)
 		for i, segKey := range cache.evictable { // can swap with binary search
 			segTs := cache.segmentMap[segKey].timestamp
 			if curSeg.timestamp < segTs {
