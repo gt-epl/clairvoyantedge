@@ -27,23 +27,23 @@ message StatusReply{
 }
 
 message VideoReply {
-  repeated string urls = 2;
+  repeated Segment segments = 2;
 }
 
 message VideoRequest {
   string video_id = 1;
-  Route route = 2;
-  int64 timestamp = 3;
+  string client_id = 2;
+  Route route = 3;
+  int64 timestamp = 4;
 }
 
 message MissedDeliveryRequest {
-    string token_id = 1;
+    string client_id = 1;
     repeated Segment segments = 2;
     string node_id = 3;
 }
 
 // mmwave antenna model updates
-
 service MonitoringServer {
   rpc UpdateModel (ModelUpdateRequest) returns (ModelUpdateReply);
 }

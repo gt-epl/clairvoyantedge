@@ -1,12 +1,10 @@
 numUsers: 1
 trajectoryDir: "./"
 serverAddr: "0.0.0.0:60050"
-nodeInfoFile: "nodeinfo.csv"
-nodeLocationFile: "./input/5nodes_17min.csv"
+nodeFile: "nodes.csv"
 numVideos: 20
 videoFile: "./input/bbb.csv"
 outputFile: "output.txt"
 distribution: "zipf"  # zipf or random
-benchmark2: "no"
 duration: -1 # in seconds, -1 implies run until all clients are done.
 

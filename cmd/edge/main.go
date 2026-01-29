@@ -2,6 +2,8 @@ package main
 
 import (
 	"flag"
+	"fmt"
+	"os"
 
 	"github.com/golang/glog"
 	"github.gatech.edu/cs-epl/clairvoyantedge/pkg/common"
@@ -10,8 +12,13 @@ import (
 
 func main() {
 	defer glog.Flush()
-	configFile := flag.String("config", "./config/client.yaml", "path to client config file")
+	configFile := flag.String("config", "", "required: path to edge config file")
 	flag.Parse()
+
+	if *configFile == "" {
+		fmt.Println("Usage: edge -config <config file>")
+		os.Exit(1)
+	}
 
 	cfg, err := common.LoadConfig[common.EdgeConfig](*configFile)
 	if err != nil {

@@ -231,7 +231,7 @@ func (x *StatusReply) GetStatus() string {
 
 type VideoReply struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Urls          []string               `protobuf:"bytes,2,rep,name=urls,proto3" json:"urls,omitempty"`
+	Segments      []*Segment             `protobuf:"bytes,2,rep,name=segments,proto3" json:"segments,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -266,9 +266,9 @@ func (*VideoReply) Descriptor() ([]byte, []int) {
 	return file_pkg_proto_cloud_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *VideoReply) GetUrls() []string {
+func (x *VideoReply) GetSegments() []*Segment {
 	if x != nil {
-		return x.Urls
+		return x.Segments
 	}
 	return nil
 }
@@ -276,8 +276,9 @@ func (x *VideoReply) GetUrls() []string {
 type VideoRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	VideoId       string                 `protobuf:"bytes,1,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
-	Route         *Route                 `protobuf:"bytes,2,opt,name=route,proto3" json:"route,omitempty"`
-	Timestamp     int64                  `protobuf:"varint,3,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	ClientId      string                 `protobuf:"bytes,2,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	Route         *Route                 `protobuf:"bytes,3,opt,name=route,proto3" json:"route,omitempty"`
+	Timestamp     int64                  `protobuf:"varint,4,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -319,6 +320,13 @@ func (x *VideoRequest) GetVideoId() string {
 	return ""
 }
 
+func (x *VideoRequest) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
 func (x *VideoRequest) GetRoute() *Route {
 	if x != nil {
 		return x.Route
@@ -335,10 +343,9 @@ func (x *VideoRequest) GetTimestamp() int64 {
 
 type MissedDeliveryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TokenId       string                 `protobuf:"bytes,1,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
+	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	Segments      []*Segment             `protobuf:"bytes,2,rep,name=segments,proto3" json:"segments,omitempty"`
 	NodeId        string                 `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	VideoId       string                 `protobuf:"bytes,4,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -373,9 +380,9 @@ func (*MissedDeliveryRequest) Descriptor() ([]byte, []int) {
 	return file_pkg_proto_cloud_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *MissedDeliveryRequest) GetTokenId() string {
+func (x *MissedDeliveryRequest) GetClientId() string {
 	if x != nil {
-		return x.TokenId
+		return x.ClientId
 	}
 	return ""
 }
@@ -390,13 +397,6 @@ func (x *MissedDeliveryRequest) GetSegments() []*Segment {
 func (x *MissedDeliveryRequest) GetNodeId() string {
 	if x != nil {
 		return x.NodeId
-	}
-	return ""
-}
-
-func (x *MissedDeliveryRequest) GetVideoId() string {
-	if x != nil {
-		return x.VideoId
 	}
 	return ""
 }
@@ -513,19 +513,19 @@ const file_pkg_proto_cloud_proto_rawDesc = "" +
 	"\x06status\x18\x02 \x01(\v2\x12.proto.StatusReplyH\x00R\x06statusB\a\n" +
 	"\x05reply\"%\n" +
 	"\vStatusReply\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06status\" \n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\"8\n" +
 	"\n" +
-	"VideoReply\x12\x12\n" +
-	"\x04urls\x18\x02 \x03(\tR\x04urls\"k\n" +
+	"VideoReply\x12*\n" +
+	"\bsegments\x18\x02 \x03(\v2\x0e.proto.SegmentR\bsegments\"\x88\x01\n" +
 	"\fVideoRequest\x12\x19\n" +
-	"\bvideo_id\x18\x01 \x01(\tR\avideoId\x12\"\n" +
-	"\x05route\x18\x02 \x01(\v2\f.proto.RouteR\x05route\x12\x1c\n" +
-	"\ttimestamp\x18\x03 \x01(\x03R\ttimestamp\"\x92\x01\n" +
-	"\x15MissedDeliveryRequest\x12\x19\n" +
-	"\btoken_id\x18\x01 \x01(\tR\atokenId\x12*\n" +
+	"\bvideo_id\x18\x01 \x01(\tR\avideoId\x12\x1b\n" +
+	"\tclient_id\x18\x02 \x01(\tR\bclientId\x12\"\n" +
+	"\x05route\x18\x03 \x01(\v2\f.proto.RouteR\x05route\x12\x1c\n" +
+	"\ttimestamp\x18\x04 \x01(\x03R\ttimestamp\"y\n" +
+	"\x15MissedDeliveryRequest\x12\x1b\n" +
+	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12*\n" +
 	"\bsegments\x18\x02 \x03(\v2\x0e.proto.SegmentR\bsegments\x12\x17\n" +
-	"\anode_id\x18\x03 \x01(\tR\x06nodeId\x12\x19\n" +
-	"\bvideo_id\x18\x04 \x01(\tR\avideoId\"\xa3\x01\n" +
+	"\anode_id\x18\x03 \x01(\tR\x06nodeId\"\xa3\x01\n" +
 	"\x12ModelUpdateRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12:\n" +
 	"\x05model\x18\x02 \x03(\v2$.proto.ModelUpdateRequest.ModelEntryR\x05model\x1a8\n" +
@@ -563,26 +563,27 @@ var file_pkg_proto_cloud_proto_goTypes = []any{
 	(*ModelUpdateRequest)(nil),    // 6: proto.ModelUpdateRequest
 	(*ModelUpdateReply)(nil),      // 7: proto.ModelUpdateReply
 	nil,                           // 8: proto.ModelUpdateRequest.ModelEntry
-	(*Route)(nil),                 // 9: proto.Route
-	(*Segment)(nil),               // 10: proto.Segment
+	(*Segment)(nil),               // 9: proto.Segment
+	(*Route)(nil),                 // 10: proto.Route
 }
 var file_pkg_proto_cloud_proto_depIdxs = []int32{
 	4,  // 0: proto.CVRequest.videorequest:type_name -> proto.VideoRequest
 	5,  // 1: proto.CVRequest.misseddeliveryrequest:type_name -> proto.MissedDeliveryRequest
 	3,  // 2: proto.CVReply.videoreply:type_name -> proto.VideoReply
 	2,  // 3: proto.CVReply.status:type_name -> proto.StatusReply
-	9,  // 4: proto.VideoRequest.route:type_name -> proto.Route
-	10, // 5: proto.MissedDeliveryRequest.segments:type_name -> proto.Segment
-	8,  // 6: proto.ModelUpdateRequest.model:type_name -> proto.ModelUpdateRequest.ModelEntry
-	0,  // 7: proto.CVService.HandleCVRequest:input_type -> proto.CVRequest
-	6,  // 8: proto.MonitoringServer.UpdateModel:input_type -> proto.ModelUpdateRequest
-	1,  // 9: proto.CVService.HandleCVRequest:output_type -> proto.CVReply
-	7,  // 10: proto.MonitoringServer.UpdateModel:output_type -> proto.ModelUpdateReply
-	9,  // [9:11] is the sub-list for method output_type
-	7,  // [7:9] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	9,  // 4: proto.VideoReply.segments:type_name -> proto.Segment
+	10, // 5: proto.VideoRequest.route:type_name -> proto.Route
+	9,  // 6: proto.MissedDeliveryRequest.segments:type_name -> proto.Segment
+	8,  // 7: proto.ModelUpdateRequest.model:type_name -> proto.ModelUpdateRequest.ModelEntry
+	0,  // 8: proto.CVService.HandleCVRequest:input_type -> proto.CVRequest
+	6,  // 9: proto.MonitoringServer.UpdateModel:input_type -> proto.ModelUpdateRequest
+	1,  // 10: proto.CVService.HandleCVRequest:output_type -> proto.CVReply
+	7,  // 11: proto.MonitoringServer.UpdateModel:output_type -> proto.ModelUpdateReply
+	10, // [10:12] is the sub-list for method output_type
+	8,  // [8:10] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_pkg_proto_cloud_proto_init() }

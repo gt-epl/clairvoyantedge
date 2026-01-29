@@ -10,13 +10,13 @@ service EdgeService {
 }
 
 message PrefetchReply {
-  string token_id = 1;
+  string client_id = 1;
   repeated string segment_ids = 2;//committed segments
   repeated string evicted_ids = 3; //evicted segments
 }
 
 message PrefetchRequest {
-    string token_id = 1;
+    string client_id = 1;
     string video_id = 2;
     repeated Segment segments = 3;
     map<string, string> segment_sources = 4;
@@ -28,7 +28,7 @@ message PrefetchRequest {
 message SegmentRequest {
   string segment_id = 1;
   string video_id = 2;
-  string route_id = 3;
+  string client_id = 3;
   double start_time = 4;
   double end_time = 5;
   bool remove = 6; // disconnection request for the client / route.

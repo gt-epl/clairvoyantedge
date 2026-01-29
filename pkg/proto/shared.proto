@@ -8,8 +8,8 @@ message Route {
 }
 
 message Coordinate {
-  double x = 1; // latitude
-  double y = 2; // longitude
+  double latitude = 1;
+  double longitude = 2;
   double speed = 3;
   double time = 4;
 }

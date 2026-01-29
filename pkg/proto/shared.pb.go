@@ -75,8 +75,8 @@ func (x *Route) GetPoints() []*Coordinate {
 
 type Coordinate struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	X             float64                `protobuf:"fixed64,1,opt,name=x,proto3" json:"x,omitempty"`
-	Y             float64                `protobuf:"fixed64,2,opt,name=y,proto3" json:"y,omitempty"`
+	Latitude      float64                `protobuf:"fixed64,1,opt,name=latitude,proto3" json:"latitude,omitempty"`
+	Longitude     float64                `protobuf:"fixed64,2,opt,name=longitude,proto3" json:"longitude,omitempty"`
 	Speed         float64                `protobuf:"fixed64,3,opt,name=speed,proto3" json:"speed,omitempty"`
 	Time          float64                `protobuf:"fixed64,4,opt,name=time,proto3" json:"time,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -113,16 +113,16 @@ func (*Coordinate) Descriptor() ([]byte, []int) {
 	return file_pkg_proto_shared_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *Coordinate) GetX() float64 {
+func (x *Coordinate) GetLatitude() float64 {
 	if x != nil {
-		return x.X
+		return x.Latitude
 	}
 	return 0
 }
 
-func (x *Coordinate) GetY() float64 {
+func (x *Coordinate) GetLongitude() float64 {
 	if x != nil {
-		return x.Y
+		return x.Longitude
 	}
 	return 0
 }
@@ -200,11 +200,11 @@ const file_pkg_proto_shared_proto_rawDesc = "" +
 	"\x16pkg/proto/shared.proto\x12\x05proto\"M\n" +
 	"\x05Route\x12\x19\n" +
 	"\broute_id\x18\x01 \x01(\tR\arouteId\x12)\n" +
-	"\x06points\x18\x02 \x03(\v2\x11.proto.CoordinateR\x06points\"R\n" +
+	"\x06points\x18\x02 \x03(\v2\x11.proto.CoordinateR\x06points\"p\n" +
 	"\n" +
-	"Coordinate\x12\f\n" +
-	"\x01x\x18\x01 \x01(\x01R\x01x\x12\f\n" +
-	"\x01y\x18\x02 \x01(\x01R\x01y\x12\x14\n" +
+	"Coordinate\x12\x1a\n" +
+	"\blatitude\x18\x01 \x01(\x01R\blatitude\x12\x1c\n" +
+	"\tlongitude\x18\x02 \x01(\x01R\tlongitude\x12\x14\n" +
 	"\x05speed\x18\x03 \x01(\x01R\x05speed\x12\x12\n" +
 	"\x04time\x18\x04 \x01(\x01R\x04time\"K\n" +
 	"\aSegment\x12\x1d\n" +

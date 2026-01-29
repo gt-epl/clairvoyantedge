@@ -1,8 +1,10 @@
 package common
 
 import (
+	"fmt"
 	"os"
 
+	"github.com/golang/glog"
 	"gopkg.in/yaml.v3"
 )
 
@@ -12,36 +14,34 @@ type CloudConfig struct {
 	BookKeepingMode            string `yaml:"bookKeepingMode"`            // how are segment sources tracked and managed. see enums in cloud/metadata.go
 	RedisAddress               string `yaml:"redisAddress"`
 	MaxConcurrentRoutes        int    `yaml:"maxConcurrentRoutes"`
-	NodeInfoFile               string `yaml:"nodeInfoFile"`     // same as ClientRunnerConfig.NodeInfoFile
-	NodeLocationFile           string `yaml:"nodeLocationFile"` // same as ClientRunnerConfig.NodeLocationFile
+	ModelPath                  string `yaml:"modelPath"`
+	NodeFile                   string `yaml:"nodeFile"` // CSV file with node info: name,address,model,latitude,longitude
 }
 
 type ClientRunnerConfig struct {
-	NumUsers         int     `yaml:"numUsers"`
-	TrajectoryDir    string  `yaml:"trajectoryDir"`
-	ServerAddr       string  `yaml:"serverAddr"` //should be same as CloudConfig.Address
-	NumVideos        int     `yaml:"numVideos"`
-	VideoFile        string  `yaml:"videoFile"`
-	OutputFile       string  `yaml:"outputFile"`
-	Distribution     string  `yaml:"distribution"`
-	Benchmark2       string  `yaml:"benchmark2"`
-	Duration         float64 `yaml:"duration"`
-	NodeInfoFile     string  `yaml:"nodeInfoFile"`
-	NodeLocationFile string  `yaml:"nodeLocationFile"`
+	NumUsers      int     `yaml:"numUsers"`
+	TrajectoryDir string  `yaml:"trajectoryDir"`
+	ServerAddr    string  `yaml:"serverAddr"` //should be same as CloudConfig.Address
+	NumVideos     int     `yaml:"numVideos"`  // video ids will be video0, video1, ...
+	OutputFile    string  `yaml:"outputFile"`
+	Distribution  string  `yaml:"distribution"`
+	Duration      float64 `yaml:"duration"`
+	ModelPath     string  `yaml:"modelPath"`
+	NodeFile      string  `yaml:"nodeFile"` // CSV file with node info: name,address,model,latitude,longitude
 }
 
 type EdgeConfig struct {
-	NodeID                   string  `json:"nodeId"`
-	Address                  string  `json:"address"`
-	CloudAddress             string  `json:"cloudAddress"`
-	ModelFile                string  `json:"modelFile"`
-	MissedDeliveryThreshold  int     `json:"missedDeliveryThreshold"`
-	MaxConcurrentRoutes      int     `json:"maxConcurrentRoutes"` // same as CloudConfig.MaxConcurrentRoutes
-	CacheSize                int64   `json:"cacheSize"`
-	CacheType                string  `json:"cacheType"`
-	ProcastinationProportion float64 `json:"procastinationProportion"`
-	NodeInfoFile             string  `json:"nodeInfoFile"`     // same as ClientRunnerConfig.NodeInfoFile
-	NodeLocationFile         string  `json:"nodeLocationFile"` // same as ClientRunnerConfig.NodeLocationFile
+	NodeID                   string  `yaml:"nodeId"`
+	Address                  string  `yaml:"address"`
+	CloudAddress             string  `yaml:"cloudAddress"`
+	ModelPath                string  `yaml:"modelPath"`
+	MissedDeliveryThreshold  int     `yaml:"missedDeliveryThreshold"`
+	SkipReassignment         bool    `yaml:"skipReassignment"`
+	MaxConcurrentRoutes      int     `yaml:"maxConcurrentRoutes"` // same as CloudConfig.MaxConcurrentRoutes
+	CacheSize                int64   `yaml:"cacheSize"`
+	CacheType                string  `yaml:"cacheType"`
+	ProcastinationProportion float64 `yaml:"procastinationProportion"`
+	NodeFile                 string  `yaml:"nodeFile"` // CSV file with node info: name,address,model,latitude,longitude
 }
 
 // LoadConfig loads a YAML config file into the specified config type.
@@ -63,6 +63,14 @@ func LoadConfig[T CloudConfig | ClientRunnerConfig | EdgeConfig](path string) (*
 	}
 
 	return config, nil
+}
+
+func PrintConfig[T CloudConfig | ClientRunnerConfig | EdgeConfig](config *T) {
+	data, err := yaml.Marshal(config)
+	if err != nil {
+		glog.Fatalf("Failed to marshal config: %v", err)
+	}
+	fmt.Println(string(data))
 }
 
 /*

@@ -14,11 +14,11 @@ import (
 type Trajectory struct {
 	id     string
 	points []common.Point
-	curIdx int
+	curIdx int // this is set to -1 initially as trajectory.Advance() is called at the very beginning reading the first point in trajectory.
 }
 
 func NewTrajectory(filename string) *Trajectory {
-	trajectory := Trajectory{id: filename, points: make([]common.Point, 0), curIdx: 0}
+	trajectory := Trajectory{id: filename, points: make([]common.Point, 0), curIdx: -1}
 	f, err := os.Open(filename)
 	if err != nil {
 		glog.Fatalf("Failed to open trajectory file %s: %v", filename, err)
@@ -36,11 +36,12 @@ func NewTrajectory(filename string) *Trajectory {
 				break
 			}
 		}
-		// csv row: userid,time,x,y,z,velcoity, we're taking x, y, velocity, time
-		curlat, err := strconv.ParseFloat(rec[2], 64)
-		curlon, err := strconv.ParseFloat(rec[3], 64)
-		speed, err := strconv.ParseFloat(rec[5], 64)
-		timestamp, err := strconv.ParseFloat(rec[1], 64)
+		fmt.Println(rec)
+		// csv row: latitude,longitude,time,velocity
+		curlat, err := strconv.ParseFloat(rec[0], 64)
+		curlon, err := strconv.ParseFloat(rec[1], 64)
+		timestamp, err := strconv.ParseFloat(rec[2], 64)
+		speed, err := strconv.ParseFloat(rec[3], 64)
 		point := common.Point{Lat: curlat, Lon: curlon, Speed: speed, Timestamp: timestamp}
 		trajectory.points = append(trajectory.points, point)
 	}
@@ -53,11 +54,18 @@ func (trajectory *Trajectory) HasEnded() bool {
 }
 
 func (trajectory *Trajectory) Advance() bool {
-	//advCtr := 4
+	var cur_timestamp float64
+
+	if trajectory.curIdx == -1 {
+		// handle the case where the trajectory is just starting.
+		cur_timestamp = trajectory.points[0].Timestamp
+	} else {
+		cur_timestamp = trajectory.points[trajectory.curIdx].Timestamp
+	}
+
 	advCtr := 1
 	timeMoved := false
 	if len(trajectory.points) > trajectory.curIdx+advCtr {
-		cur_timestamp := trajectory.points[trajectory.curIdx].Timestamp
 		trajectory.curIdx += advCtr
 		if trajectory.points[trajectory.curIdx].Timestamp > cur_timestamp {
 			//	glog.Infof("time is now %f point is x=%f, y=%f, curIdx is %d", trajectory.points[trajectory.curIdx].timestamp, trajectory.points[trajectory.curIdx].lon, trajectory.points[trajectory.curIdx].lat, trajectory.curIdx)

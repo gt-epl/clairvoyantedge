@@ -1,0 +1,10 @@
+nodeId: "node1"
+address: "0.0.0.0:60051"
+cloudAddress: "0.0.0.0:60050"
+modelFile: "model.txt"
+missedDeliveryThreshold: 10
+maxConcurrentRoutes: 2
+cacheSize: 40000000000
+cacheType: "lru"
+procastinationProportion: 0
+nodeFile: "/tmp/5nodes.csv"

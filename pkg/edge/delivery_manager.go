@@ -21,7 +21,7 @@ type SegmentInfo struct {
 }
 
 type RouteInfo struct {
-	TokenID     string
+	ClientID    string
 	ArrivalTime float64
 	VideoID     string
 	Segments    []*SegmentInfo
@@ -29,7 +29,7 @@ type RouteInfo struct {
 
 type DeliveryManager struct {
 	nodeID   string
-	routes   map[string]*RouteInfo
+	clients  map[string]*RouteInfo
 	routesMu sync.RWMutex
 	cache    *SegmentCache
 
@@ -43,6 +43,7 @@ type DeliveryManager struct {
 	linkUsage             map[string]float64 // sourceNodeID -> bytes transferred.
 
 	missedDeliveryThreshold float64
+	skipReassignment        bool
 
 	edgeNodes    map[string]*common.EdgeNode
 	cloudAddress string
@@ -58,8 +59,9 @@ func NewDeliveryManager(config *common.EdgeConfig, clockService *common.ClockSer
 		nodeID:                   config.NodeID,
 		cloudAddress:             config.CloudAddress,
 		missedDeliveryThreshold:  float64(config.MissedDeliveryThreshold),
+		skipReassignment:         config.SkipReassignment,
 		clock:                    clockService,
-		routes:                   make(map[string]*RouteInfo),
+		clients:                  make(map[string]*RouteInfo),
 		prefetchQueue:            &common.PriorityQueue{},
 		prefetchQueueMutex:       sync.Mutex{},
 		pendingPrefetchSize:      0,
@@ -73,7 +75,7 @@ func NewDeliveryManager(config *common.EdgeConfig, clockService *common.ClockSer
 
 	deliveryManager.cache = NewSegmentCache(config.CacheSize, config.CacheType, deliveryManager.clock)
 
-	nodes := common.LoadEdgeNodes(config.NodeInfoFile, config.NodeLocationFile)
+	nodes := common.LoadEdgeNodes(config.NodeFile, config.ModelPath)
 	for _, node := range nodes {
 		deliveryManager.edgeNodes[node.ID] = node
 	}
@@ -87,17 +89,17 @@ func NewDeliveryManager(config *common.EdgeConfig, clockService *common.ClockSer
 Returns all the segment IDs for the given routeId.
 Need to make sure pending prefetches <= current time are completed.
 */
-func (dm *DeliveryManager) GetAllSegments(routeId string) []string {
+func (dm *DeliveryManager) GetAllSegments(clientID string) []string {
 	dm.routesMu.RLock()
 	defer dm.routesMu.RUnlock()
 	segments := make([]string, 0)
 
-	if _, ok := dm.routes[routeId]; !ok {
-		glog.Errorf("Route %s not found", routeId)
+	if _, ok := dm.clients[clientID]; !ok {
+		glog.Errorf("Client %s not found", clientID)
 		return segments
 	}
 
-	for _, segment := range dm.routes[routeId].Segments {
+	for _, segment := range dm.clients[clientID].Segments {
 		segments = append(segments, segment.ID)
 	}
 	return segments
@@ -109,7 +111,7 @@ The same function is used for missed delivery scenario where the subsequent node
 */
 func (dm *DeliveryManager) GetSegment(videoID string, segmentID string, routeID string, isEdge bool) (*SegmentMetadata, error) {
 	dm.routesMu.RLock()
-	if _, ok := dm.routes[routeID]; !ok {
+	if _, ok := dm.clients[routeID]; !ok {
 		glog.Errorf("Route %s not found", routeID)
 		return nil, errors.New("route not found")
 	}
@@ -121,7 +123,7 @@ func (dm *DeliveryManager) GetSegment(videoID string, segmentID string, routeID 
 	}
 
 	if !isEdge {
-		dm.cache.UpdateSegmentDeliveryStatus(videoID, segmentID, routeID)
+		dm.cache.UpdateSegmentStatus(videoID, segmentID, routeID)
 	}
 	return segment, nil
 
@@ -141,8 +143,8 @@ NOTE:
 func (dm *DeliveryManager) AddRoute(routeInfo *RouteInfo) []string {
 
 	dm.routesMu.Lock()
-	if _, ok := dm.routes[routeInfo.TokenID]; !ok {
-		dm.routes[routeInfo.TokenID] = routeInfo
+	if _, ok := dm.clients[routeInfo.ClientID]; !ok {
+		dm.clients[routeInfo.ClientID] = routeInfo
 	}
 	dm.routesMu.Unlock()
 
@@ -179,7 +181,7 @@ func (dm *DeliveryManager) AddRoute(routeInfo *RouteInfo) []string {
 	}
 	glog.Infof("Delivery Manager expected to commit %d segments amounting to %d bytes", len(committedSegmentsEstimate), sizeIncEstimate)
 	routeInfo.Segments = committedSegmentsEstimate
-	dm.enqueueForPrefetch(routeInfo.TokenID)
+	dm.enqueueForPrefetch(routeInfo.ClientID)
 	return committedSegmentIDs
 
 }
@@ -231,14 +233,14 @@ func (dm *DeliveryManager) prefetchRoutine() {
 				break
 			}
 			dm.routesMu.RLock()
-			routeInfo, _ := dm.routes[tokenID]
+			routeInfo, _ := dm.clients[tokenID]
 			dm.routesMu.RUnlock()
 			totalPrefetchSegSize := int64(0)
 			for _, segment := range routeInfo.Segments {
 				_, isSegmentLocal := dm.cache.HasSegment(routeInfo.VideoID, segment.ID)
 
 				if !isSegmentLocal {
-					sourceNodeID := dm.prefetchSegment(routeInfo.TokenID, segment.SourceNodeID, routeInfo.VideoID, segment)
+					sourceNodeID := dm.prefetchSegment(routeInfo.ClientID, segment.SourceNodeID, routeInfo.VideoID, segment)
 					if sourceNodeID != "" {
 						totalPrefetchSegSize += segment.Size
 						dm.updateLinkAvailability(currentTime, sourceNodeID, segment.Size)
@@ -268,7 +270,7 @@ func (dm *DeliveryManager) prefetchSegment(routeID string, sourceNodeID string, 
 			client := proto.NewEdgeServiceClient(conn)
 			req := &proto.SegmentRequest{
 				SegmentId: segment.ID,
-				RouteId:   "",
+				ClientId:  "",
 				VideoId:   videoID,
 				IsEdge:    true,
 			}
@@ -311,19 +313,19 @@ func (dm *DeliveryManager) prefetchSegment(routeID string, sourceNodeID string, 
 	return sourceNodeID
 }
 
-func (dm *DeliveryManager) enqueueForPrefetch(tokenID string) {
+func (dm *DeliveryManager) enqueueForPrefetch(clientID string) {
 
-	routeInfo, _ := dm.routes[tokenID]
+	routeInfo, _ := dm.clients[clientID]
 
 	currentTime := dm.clock.GetCurrentTime()
 	procastinationTime := (routeInfo.ArrivalTime - currentTime) * dm.procastinationProportion
 	priority := int64(currentTime + math.Round(procastinationTime))
 
 	priorityQueueItem := &common.PriorityQueueItem{
-		Value:    tokenID,
+		Value:    clientID,
 		Priority: priority,
 	}
-	glog.Infof("[procastinate][routeid=%d][current=%d][to=%d][arrival=%d]", routeInfo.TokenID, currentTime, priority, routeInfo.ArrivalTime)
+	glog.Infof("time: %d | enqueuing clientID: %s | priority: %d | arrival: %d", int(currentTime), routeInfo.ClientID, int(priority), int(routeInfo.ArrivalTime))
 
 	dm.prefetchQueueMutex.Lock()
 	heap.Push(dm.prefetchQueue, priorityQueueItem)
@@ -357,6 +359,11 @@ func (dm *DeliveryManager) OverdueRouteMonitor() {
 	timeUpdateChannel := dm.clock.GetUpdateChannel()
 	for currentTime := range timeUpdateChannel {
 		overdueRoutes := dm.getOverdueRoutes(currentTime, dm.missedDeliveryThreshold)
+
+		if dm.skipReassignment {
+			break
+		}
+
 		for _, routeInfo := range overdueRoutes {
 			segments := make([]*proto.Segment, 0)
 			for _, segment := range routeInfo.Segments {
@@ -366,7 +373,7 @@ func (dm *DeliveryManager) OverdueRouteMonitor() {
 				})
 			}
 			missedDeliveryRequest := &proto.MissedDeliveryRequest{
-				TokenId:  routeInfo.TokenID,
+				ClientId: routeInfo.ClientID,
 				Segments: segments,
 				NodeId:   dm.nodeID,
 			}
@@ -377,7 +384,7 @@ func (dm *DeliveryManager) OverdueRouteMonitor() {
 				},
 			})
 			if err != nil {
-				glog.Errorf("Failed to handle missed delivery request for route %s: %v", routeInfo.TokenID, err)
+				glog.Errorf("Failed to handle missed delivery request for route %s: %v", routeInfo.ClientID, err)
 			}
 		}
 	}
@@ -388,7 +395,7 @@ func (dm *DeliveryManager) getOverdueRoutes(currentTime float64, threshold float
 	routes := make([]*RouteInfo, 0)
 	dm.routesMu.RLock()
 	defer dm.routesMu.RUnlock()
-	for _, routeInfo := range dm.routes {
+	for _, routeInfo := range dm.clients {
 
 		deadline := routeInfo.ArrivalTime + threshold
 
@@ -397,14 +404,15 @@ func (dm *DeliveryManager) getOverdueRoutes(currentTime float64, threshold float
 			segments := make([]*SegmentInfo, 0)
 
 			for _, segment := range routeInfo.Segments {
-				if dm.cache.SegmentDeliveryStatus(routeInfo.VideoID, segment.ID, routeInfo.TokenID) != SegmentDelivered {
+				if dm.cache.SegmentStatus(routeInfo.VideoID, segment.ID, routeInfo.ClientID) != SegmentDelivered {
 					segments = append(segments, segment)
+					dm.cache.UpdateSegmentStatus(routeInfo.VideoID, segment.ID, routeInfo.ClientID)
 				}
 			}
 
 			if len(segments) > 0 {
 				routes = append(routes, &RouteInfo{
-					TokenID:     routeInfo.TokenID,
+					ClientID:    routeInfo.ClientID,
 					ArrivalTime: routeInfo.ArrivalTime,
 					VideoID:     routeInfo.VideoID,
 					Segments:    segments,

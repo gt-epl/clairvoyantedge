@@ -97,7 +97,7 @@ func (cache *SegmentCache) HasSegment(videoID string, segmentID string) (*Segmen
 Returns true when segment is delivered for a route and that route is and moved to evictable list.
 Missing segment or route is considered as delivered.
 */
-func (cache *SegmentCache) SegmentDeliveryStatus(videoID string, segmentID string, routeID string) DeliveryStatus {
+func (cache *SegmentCache) SegmentStatus(videoID string, segmentID string, routeID string) DeliveryStatus {
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	segmentKey := fmt.Sprintf("%s_%s", videoID, segmentID)
@@ -108,7 +108,7 @@ func (cache *SegmentCache) SegmentDeliveryStatus(videoID string, segmentID strin
 	}
 	segmentStatus, routeStatusExists := segment.routeStatusMap[routeID]
 	if !routeStatusExists {
-		glog.Warningf("no such (segment,route) (%s,%s) in cache", segmentKey, routeID)
+		// glog.Warningf("no such (segment,route) (%s,%s) in cache", segmentKey, routeID)
 		return SegmentDelivered
 	}
 
@@ -170,7 +170,7 @@ func (cache *SegmentCache) AddSegment(routeID string, videoID string, segmentID 
 Marks a segment as delivered for a route.
 Segment becomes evictable if no other routes need it.
 */
-func (cache *SegmentCache) UpdateSegmentDeliveryStatus(videoID string, segmentID string, routeId string) {
+func (cache *SegmentCache) UpdateSegmentStatus(videoID string, segmentID string, routeId string) {
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 
@@ -180,7 +180,7 @@ func (cache *SegmentCache) UpdateSegmentDeliveryStatus(videoID string, segmentID
 		glog.Errorf("segment=%s does not exist in state", segmentKey)
 		return
 	} else if _, ok := segMeta.routeStatusMap[routeId]; !ok {
-		glog.Errorf("segment=%s, route=%d does not exist in state", segmentKey, routeId)
+		glog.Errorf("segment=%s, route=%s does not exist in state", segmentKey, routeId)
 		return
 	}
 
@@ -191,7 +191,6 @@ func (cache *SegmentCache) UpdateSegmentDeliveryStatus(videoID string, segmentID
 }
 
 func (cache *SegmentCache) GetAvailableFreeSpace() int64 {
-	glog.Infof("current size=%d evictable=%d", cache.currentSize, cache.evictableSize)
 	return cache.size - cache.currentSize + cache.evictableSize
 }
 
@@ -259,8 +258,7 @@ func (cache *SegmentCache) isSegmentCacheFull(excess int64) ([]string, bool) {
 }
 
 func (cache *SegmentCache) addEvent(videoID string, segmentID string, routeID string, eventType int) {
-	glog.Infof("[extended_utilites][cache_event][%s,%s,%s,%d,%d,%d]\n",
-		videoID, segmentID, routeID, eventType, cache.curRealTS(), cache.size-cache.GetAvailableFreeSpace())
+	// glog.Infof("time: %d | adding event: %s,%s,%s,%d | free space: %d", cache.curRealTS(), videoID, segmentID, routeID, eventType, cache.size-cache.GetAvailableFreeSpace())
 
 	cache.events = append(cache.events, Event{
 		segmentID: segmentID,

@@ -6,6 +6,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"path"
 	"sort"
 	"strconv"
 	sync "sync"
@@ -81,13 +82,13 @@ func (edgeNode *EdgeNode) GetDownloadSpeedAtDistance(distance int) float64 {
 
 func GetNearestEdgeNode(nodes []*EdgeNode, point Point) (*EdgeNode, float64) {
 	// weird haversine issue, need to switch lat/lon in haversine.go
-	pointCoord := Coord{Lat: point.Lon, Lon: point.Lat}
+	pointCoord := Coord{Lat: point.Lat, Lon: point.Lon}
 
 	minDist := math.MaxFloat64
 	var minDistNode *EdgeNode
 
 	for _, node := range nodes {
-		nodeCoord := Coord{Lat: node.Location.Lon, Lon: node.Location.Lat}
+		nodeCoord := Coord{Lat: node.Location.Lat, Lon: node.Location.Lon}
 		_, dist := Distance(nodeCoord, pointCoord)
 		if dist < minDist {
 			minDist = dist
@@ -132,20 +133,23 @@ func LoadModel(filename string) []DistBW {
 
 }
 
-func LoadEdgeNodes(nodeInfoFile string, nodeLocationFile string) []*EdgeNode {
+// LoadEdgeNodes loads edge nodes from a single CSV file.
+// Expected CSV format: name,address,model,latitude,longitude
+func LoadEdgeNodes(nodeFile string, modelPath string) []*EdgeNode {
 	edgeNodes := make([]*EdgeNode, 0)
 
-	//NOTE: we use a separate location file as rest of the info is static while location changes.
-	// read location file
-	f, err := os.Open(nodeLocationFile)
+	f, err := os.Open(nodeFile)
 	if err != nil {
 		glog.Fatalf("Failed to open edge nodes file: %v", err)
 	}
+	defer f.Close()
+
 	r := csv.NewReader(f)
 	_, err = r.Read() // skip header
 	if err != nil {
 		fmt.Println(err)
 	}
+
 	for {
 		rec, err := r.Read()
 		if err != nil {
@@ -153,48 +157,30 @@ func LoadEdgeNodes(nodeInfoFile string, nodeLocationFile string) []*EdgeNode {
 				break
 			}
 		}
+
 		id := rec[0]
-		curlat, err := strconv.ParseFloat(rec[1], 64)
-		curlon, err := strconv.ParseFloat(rec[2], 64)
+		address := rec[1]
+		modelFile := path.Join(modelPath, rec[2])
 
-		point := Point{
-			Lat: curlat,
-			Lon: curlon,
-		}
-
-		node := EdgeNode{Location: point, ID: id}
-
-		edgeNodes = append(edgeNodes, &node)
-	}
-	glog.Infof("location file has %d edge nodes\n", len(edgeNodes))
-	f.Close()
-
-	// read info file
-	f, err = os.Open(nodeInfoFile)
-	if err != nil {
-		glog.Fatalf("Failed to open edge nodes file: %v", err)
-	}
-	r = csv.NewReader(f)
-	_, err = r.Read() // skip header
-	if err != nil {
-		fmt.Println(err)
-	}
-
-	for _, node := range edgeNodes {
-		rec, err := r.Read()
+		lat, err := strconv.ParseFloat(rec[3], 64)
 		if err != nil {
-			if err == io.EOF {
-				glog.Fatalf("info file has less rows than location file")
-				break
-			}
+			glog.Fatalf("Failed to parse latitude for node %s: %v", id, err)
+		}
+		lon, err := strconv.ParseFloat(rec[4], 64)
+		if err != nil {
+			glog.Fatalf("Failed to parse longitude for node %s: %v", id, err)
 		}
 
-		if node.ID != rec[0] {
-			glog.Fatalf("id mismatch in info file: %s != %s", node.ID, rec[0])
+		node := &EdgeNode{
+			ID:       id,
+			Address:  address,
+			Location: Point{Lat: lat, Lon: lon},
+			Model:    LoadModel(modelFile),
 		}
-		node.Address = rec[1]
-		node.Model = LoadModel(rec[3])
+
+		edgeNodes = append(edgeNodes, node)
 	}
 
+	glog.Infof("Loaded %d edge nodes from %s\n", len(edgeNodes), nodeFile)
 	return edgeNodes
 }

@@ -20,17 +20,23 @@ import (
 func main() {
 
 	defer glog.Flush()
-	configFile := flag.String("config", "./config/client.yaml", "path to client config file")
+	configFile := flag.String("config", "", "required: path to client config file")
 	flag.Parse()
+
+	if *configFile == "" {
+		fmt.Println("Usage: clientrunner -config <config file>")
+		os.Exit(1)
+	}
 
 	cfg, err := common.LoadConfig[common.ClientRunnerConfig](*configFile)
 	if err != nil {
 		glog.Fatalf("Failed to load config: %v", err)
 	}
 
-	edgeNodes := common.LoadEdgeNodes(cfg.NodeInfoFile, cfg.NodeLocationFile)
+	edgeNodes := common.LoadEdgeNodes(cfg.NodeFile, cfg.ModelPath)
 	nodeAddrs := getAllNodeAddrs(cfg.ServerAddr, edgeNodes)
 	clock := clientrunner.NewClock(nodeAddrs)
+	glog.Infof("Created clock\n")
 
 	clients := initializeClients(cfg, edgeNodes)
 	glog.Infof("Created %d clients\n", len(clients))
@@ -74,9 +80,9 @@ func main() {
 	edgeContactFile := cfg.OutputFile + ".contact"
 	edgeUtilityFile := cfg.OutputFile + ".utility"
 
-	offloadHeader := []string{"token,id,receivedBytesCloud,receivedBytesEdge"}
-	dlHeader := []string{"client,token,edgenode,timestamp,bytes"}
-	utilHeader := []string{"client,token,edgenode,usefulSegCount,uselessSegCount,usefulBytes"}
+	offloadHeader := []string{"client,receivedBytesCloud,receivedBytesEdge"}
+	dlHeader := []string{"client,edgenode,timestamp,bytes"}
+	utilHeader := []string{"client,edgenode,usefulSegCount,uselessSegCount,usefulBytes"}
 
 	offload_f, _ := os.OpenFile(offloadFile, os.O_TRUNC|os.O_CREATE|os.O_WRONLY, 0644)
 	edge_f, _ := os.OpenFile(edgeDlFile, os.O_TRUNC|os.O_CREATE|os.O_WRONLY, 0644)
@@ -150,7 +156,11 @@ func initializeClients(cfg *common.ClientRunnerConfig, edgeNodes []*common.EdgeN
 
 	trajectories := getFilesInDir(cfg.TrajectoryDir)
 	if len(trajectories) < cfg.NumUsers {
-		glog.Fatalf("Not enough trajectories found in %s", cfg.TrajectoryDir)
+		glog.Warningf("Not enough trajectories in %s. Cycling through trajectories to get %d users", cfg.TrajectoryDir, cfg.NumUsers)
+		// cycle through trajectories
+		for i := len(trajectories); i < cfg.NumUsers; i++ {
+			trajectories = append(trajectories, trajectories[i%len(trajectories)])
+		}
 	}
 
 	var zipf *rand.Zipf
@@ -161,17 +171,19 @@ func initializeClients(cfg *common.ClientRunnerConfig, edgeNodes []*common.EdgeN
 
 	for i := 0; i < cfg.NumUsers; i++ {
 		if cfg.Distribution == "zipf" {
-			videoId = "v" + strconv.Itoa(int(zipf.Uint64()+2))
+			videoId = "video" + strconv.Itoa(int(zipf.Uint64()))
 		} else {
-			videoId = "v" + strconv.Itoa(rand.Intn(cfg.NumVideos)+2)
+			videoId = "video" + strconv.Itoa(rand.Intn(cfg.NumVideos))
 		}
-		video := clientrunner.ParseVideo(cfg.VideoFile, videoId)
+		video := clientrunner.NewVideo(videoId)
 		trajectory := clientrunner.NewTrajectory(trajectories[i])
+
 		conn, err := grpc.NewClient(cfg.ServerAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 		if err != nil {
 			glog.Fatalf("did not connect to " + cfg.ServerAddr)
 		}
 		client := clientrunner.NewClient(
+			"user"+strconv.Itoa(i),
 			cfg.ServerAddr,
 			trajectory,
 			edgeNodes,

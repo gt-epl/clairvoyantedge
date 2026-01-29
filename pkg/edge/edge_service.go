@@ -37,7 +37,7 @@ thus this function is not invoked concurrently.
 func (s *EdgeService) HandlePrefetchRequest(ctx context.Context, req *proto.PrefetchRequest) (*proto.PrefetchReply, error) {
 
 	routeInfo := &RouteInfo{
-		TokenID:     req.TokenId,
+		ClientID:    req.ClientId,
 		VideoID:     req.VideoId,
 		ArrivalTime: req.ArrivalTime,
 	}
@@ -55,7 +55,7 @@ func (s *EdgeService) HandlePrefetchRequest(ctx context.Context, req *proto.Pref
 	committedSegments := s.manager.AddRoute(routeInfo)
 
 	return &proto.PrefetchReply{
-		TokenId:    req.TokenId,
+		ClientId:   req.ClientId,
 		SegmentIds: committedSegments,
 	}, nil
 }
@@ -73,25 +73,29 @@ func (s *EdgeService) GetSegment(ctx context.Context, req *proto.SegmentRequest)
 
 	response := &proto.SegmentResponse{}
 	response.Status = "Success"
-	glog.Infof("Got segment %s request for route %d", req.SegmentId, req.RouteId)
+	glog.Infof("Got segment %s request from client %s", req.SegmentId, req.ClientId)
 	if req.Remove { // case 3 - disconnect request
 		s.contactMutex.Lock()
-		if _, ok := s.contactHistory[req.RouteId]; ok {
-			delete(s.contactHistory, req.RouteId)
+		if _, ok := s.contactHistory[req.ClientId]; ok {
+			delete(s.contactHistory, req.ClientId)
 		}
 		s.contactMutex.Unlock()
 	} else if len(req.SegmentId) == 0 { // case 1 - first contact request
 		// this is the first contact request
-		if s.canMakeContact(req.RouteId, req.StartTime, req.EndTime) {
-			segmentIds := s.manager.GetAllSegments(req.RouteId)
-			for _, segId := range segmentIds {
-				response.Segments = append(response.Segments, segId)
-			}
+		segmentIds := s.manager.GetAllSegments(req.ClientId)
+		if len(segmentIds) == 0 {
+			response.Status = "no segments available"
 		} else {
-			response.Status = "node busy"
+			if s.canMakeContact(req.ClientId, req.StartTime, req.EndTime) {
+				for _, segId := range segmentIds {
+					response.Segments = append(response.Segments, segId)
+				}
+			} else {
+				response.Status = "node busy"
+			}
 		}
 	} else { // case 2 - segment request
-		segment, err := s.manager.GetSegment(req.VideoId, req.SegmentId, req.RouteId, req.IsEdge)
+		segment, err := s.manager.GetSegment(req.VideoId, req.SegmentId, req.ClientId, req.IsEdge)
 		if err == nil && segment != nil {
 			segmentID := segment.segmentID
 			response.Status = "segment found"
@@ -104,6 +108,11 @@ func (s *EdgeService) GetSegment(ctx context.Context, req *proto.SegmentRequest)
 	}
 	return response, nil
 }
+
+/*
+Ideally, cloud makes sure that a node is not assigned more than MaxConcurrentRoutes clients.
+This function is useless in this case.
+*/
 
 func (s *EdgeService) canMakeContact(routeId string, start, end float64) bool {
 	s.contactMutex.Lock()

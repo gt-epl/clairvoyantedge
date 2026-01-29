@@ -127,6 +127,8 @@ const (
 // MonitoringServerClient is the client API for MonitoringServer service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// mmwave antenna model updates
 type MonitoringServerClient interface {
 	UpdateModel(ctx context.Context, in *ModelUpdateRequest, opts ...grpc.CallOption) (*ModelUpdateReply, error)
 }
@@ -152,6 +154,8 @@ func (c *monitoringServerClient) UpdateModel(ctx context.Context, in *ModelUpdat
 // MonitoringServerServer is the server API for MonitoringServer service.
 // All implementations must embed UnimplementedMonitoringServerServer
 // for forward compatibility.
+//
+// mmwave antenna model updates
 type MonitoringServerServer interface {
 	UpdateModel(context.Context, *ModelUpdateRequest) (*ModelUpdateReply, error)
 	mustEmbedUnimplementedMonitoringServerServer()

@@ -23,7 +23,7 @@ const (
 
 type PrefetchReply struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TokenId       string                 `protobuf:"bytes,1,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
+	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	SegmentIds    []string               `protobuf:"bytes,2,rep,name=segment_ids,json=segmentIds,proto3" json:"segment_ids,omitempty"` //committed segments
 	EvictedIds    []string               `protobuf:"bytes,3,rep,name=evicted_ids,json=evictedIds,proto3" json:"evicted_ids,omitempty"` //evicted segments
 	unknownFields protoimpl.UnknownFields
@@ -60,9 +60,9 @@ func (*PrefetchReply) Descriptor() ([]byte, []int) {
 	return file_pkg_proto_edge_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *PrefetchReply) GetTokenId() string {
+func (x *PrefetchReply) GetClientId() string {
 	if x != nil {
-		return x.TokenId
+		return x.ClientId
 	}
 	return ""
 }
@@ -83,7 +83,7 @@ func (x *PrefetchReply) GetEvictedIds() []string {
 
 type PrefetchRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
-	TokenId        string                 `protobuf:"bytes,1,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
+	ClientId       string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	VideoId        string                 `protobuf:"bytes,2,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
 	Segments       []*Segment             `protobuf:"bytes,3,rep,name=segments,proto3" json:"segments,omitempty"`
 	SegmentSources map[string]string      `protobuf:"bytes,4,rep,name=segment_sources,json=segmentSources,proto3" json:"segment_sources,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -124,9 +124,9 @@ func (*PrefetchRequest) Descriptor() ([]byte, []int) {
 	return file_pkg_proto_edge_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *PrefetchRequest) GetTokenId() string {
+func (x *PrefetchRequest) GetClientId() string {
 	if x != nil {
-		return x.TokenId
+		return x.ClientId
 	}
 	return ""
 }
@@ -177,7 +177,7 @@ type SegmentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SegmentId     string                 `protobuf:"bytes,1,opt,name=segment_id,json=segmentId,proto3" json:"segment_id,omitempty"`
 	VideoId       string                 `protobuf:"bytes,2,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
-	RouteId       string                 `protobuf:"bytes,3,opt,name=route_id,json=routeId,proto3" json:"route_id,omitempty"`
+	ClientId      string                 `protobuf:"bytes,3,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	StartTime     float64                `protobuf:"fixed64,4,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	EndTime       float64                `protobuf:"fixed64,5,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	Remove        bool                   `protobuf:"varint,6,opt,name=remove,proto3" json:"remove,omitempty"`               // disconnection request for the client / route.
@@ -230,9 +230,9 @@ func (x *SegmentRequest) GetVideoId() string {
 	return ""
 }
 
-func (x *SegmentRequest) GetRouteId() string {
+func (x *SegmentRequest) GetClientId() string {
 	if x != nil {
-		return x.RouteId
+		return x.ClientId
 	}
 	return ""
 }
@@ -329,15 +329,15 @@ var File_pkg_proto_edge_proto protoreflect.FileDescriptor
 
 const file_pkg_proto_edge_proto_rawDesc = "" +
 	"\n" +
-	"\x14pkg/proto/edge.proto\x12\x05proto\x1a\x16pkg/proto/shared.proto\"l\n" +
-	"\rPrefetchReply\x12\x19\n" +
-	"\btoken_id\x18\x01 \x01(\tR\atokenId\x12\x1f\n" +
+	"\x14pkg/proto/edge.proto\x12\x05proto\x1a\x16pkg/proto/shared.proto\"n\n" +
+	"\rPrefetchReply\x12\x1b\n" +
+	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x1f\n" +
 	"\vsegment_ids\x18\x02 \x03(\tR\n" +
 	"segmentIds\x12\x1f\n" +
 	"\vevicted_ids\x18\x03 \x03(\tR\n" +
-	"evictedIds\"\x8b\x03\n" +
-	"\x0fPrefetchRequest\x12\x19\n" +
-	"\btoken_id\x18\x01 \x01(\tR\atokenId\x12\x19\n" +
+	"evictedIds\"\x8d\x03\n" +
+	"\x0fPrefetchRequest\x12\x1b\n" +
+	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x19\n" +
 	"\bvideo_id\x18\x02 \x01(\tR\avideoId\x12*\n" +
 	"\bsegments\x18\x03 \x03(\v2\x0e.proto.SegmentR\bsegments\x12S\n" +
 	"\x0fsegment_sources\x18\x04 \x03(\v2*.proto.PrefetchRequest.SegmentSourcesEntryR\x0esegmentSources\x12!\n" +
@@ -346,12 +346,12 @@ const file_pkg_proto_edge_proto_rawDesc = "" +
 	"\x0econtact_points\x18\a \x03(\v2\x11.proto.CoordinateR\rcontactPoints\x1aA\n" +
 	"\x13SegmentSourcesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd0\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd2\x01\n" +
 	"\x0eSegmentRequest\x12\x1d\n" +
 	"\n" +
 	"segment_id\x18\x01 \x01(\tR\tsegmentId\x12\x19\n" +
-	"\bvideo_id\x18\x02 \x01(\tR\avideoId\x12\x19\n" +
-	"\broute_id\x18\x03 \x01(\tR\arouteId\x12\x1d\n" +
+	"\bvideo_id\x18\x02 \x01(\tR\avideoId\x12\x1b\n" +
+	"\tclient_id\x18\x03 \x01(\tR\bclientId\x12\x1d\n" +
 	"\n" +
 	"start_time\x18\x04 \x01(\x01R\tstartTime\x12\x19\n" +
 	"\bend_time\x18\x05 \x01(\x01R\aendTime\x12\x16\n" +

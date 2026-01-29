@@ -47,11 +47,11 @@ func (s *CVService) HandleCVRequest(ctx context.Context, req *proto.CVRequest) (
 
 func (s *CVService) handleVideoRequest(ctx context.Context, req *proto.VideoRequest) (*proto.CVReply, error) {
 	videoInfo := s.metadataManager.GetVideoInfo(req.VideoId, s.config.SegmentSourceSelectionMode, s.config.BookKeepingMode)
-	tokenID := req.Route.RouteId
 
-	videoReply := &proto.VideoReply{
-		Urls: []string{},
-	}
+	glog.Infof("handleVideoRequest: clientID: %s | video: %s | num_segments: %d\n", req.ClientId, req.VideoId, len(videoInfo.Segments))
+	clientID := req.ClientId
+
+	videoReply := &proto.VideoReply{}
 
 	if videoInfo != nil {
 		nodes := s.metadataManager.GetNearestNodes(req.Route)
@@ -62,15 +62,14 @@ func (s *CVService) handleVideoRequest(ctx context.Context, req *proto.VideoRequ
 		// This includes getting a confirmation from nodes.
 		// Since clientrunner makes a synchronous call for video request, simulation time does not progress until this step is completed.
 		// This implies that the every new request indicates advancement of time, making clock service unnecessary.
-		s.prefetchManager.AssignSegmentsToNodes(videoInfo, nodes, tokenID, playbackStartTime, s.clockService.GetCurrentTime())
+		s.prefetchManager.AssignSegmentsToNodes(videoInfo, nodes, clientID, playbackStartTime, s.clockService.GetCurrentTime())
 
-		segmentUrls := make([]string, 0)
+		segments := make([]*proto.Segment, 0)
 		for _, segment := range videoInfo.Segments {
-			segmentUrls = append(segmentUrls, segment.ID)
+			segments = append(segments, &proto.Segment{SegmentId: segment.ID, SegmentSize: int32(segment.Size)})
 		}
 
-		// for legacy reasons, we call it segmentUrls here that is used by the clientrunners that makes http calls to edge.
-		videoReply.Urls = segmentUrls
+		videoReply.Segments = segments
 	}
 
 	return &proto.CVReply{
@@ -89,7 +88,7 @@ func (s *CVService) handleMissedDeliveryRequest(ctx context.Context, req *proto.
 			Size: float64(segment.SegmentSize),
 		})
 	}
-	s.prefetchManager.ReassignMissedSegments(req.TokenId, segments, req.NodeId, s.clockService.GetCurrentTime())
+	s.prefetchManager.ReassignMissedSegments(req.ClientId, segments, req.NodeId, s.clockService.GetCurrentTime())
 	return &proto.CVReply{
 		Reply: &proto.CVReply_Status{
 			Status: &proto.StatusReply{Status: "missed delivery request handled"},

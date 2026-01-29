@@ -17,6 +17,7 @@ import (
 
 	"github.com/golang/glog"
 	"github.com/redis/go-redis/v9"
+	"github.gatech.edu/cs-epl/clairvoyantedge/pkg/common"
 	"github.gatech.edu/cs-epl/clairvoyantedge/pkg/proto"
 )
 
@@ -54,7 +55,6 @@ type Segment struct {
 	ID              string
 	PopularityScore float64
 	Size            float64 // in Bytes
-	LastAccessed    int64   // TODO: unused. remove this field.
 	Location        string  // source node (cloud or edge). used by prefetch manager.
 }
 
@@ -103,16 +103,10 @@ func (n *MetadataManager) GetVideoInfo(videoID string, segmentSourceSelectionMod
 			glog.Errorf("Error getting size: %v", err)
 			return nil
 		}
-		last_accessed, err := strconv.ParseInt(segment_map["last_accessed"], 10, 64)
-		if err != nil {
-			glog.Errorf("Error getting last accessed: %v", err)
-			return nil
-		}
 		segment := Segment{
 			ID:              segment_name,
 			PopularityScore: popularity_score,
 			Size:            size,
-			LastAccessed:    last_accessed,
 		}
 		segments = append(segments, segment)
 	}
@@ -142,8 +136,14 @@ func (n *MetadataManager) GetNearestNodes(route *proto.Route) []NodeContactDetai
 	}
 	nodeTuples := make([]nodeTuple, 0)
 	for _, point := range route.Points {
-		nearestNodeID, dist := n.getNearestNode(point)
-		nodeTuples = append(nodeTuples, nodeTuple{NodeID: nearestNodeID, ContactPoint: ContactPoint{Dist: dist, Lat: point.X, Lon: point.Y, Time: point.Time}})
+		nearestNodeID, dist, coord := n.getNearestNode(point)
+
+		//TODO: remove debug
+		if nearestNodeID != "" {
+			glog.Infof("nearestNodeID: %s | coord: (%f,%f) | point: (%f,%f) | dist: %f", nearestNodeID, coord.Lat, coord.Lon, point.Latitude, point.Longitude, dist)
+		}
+
+		nodeTuples = append(nodeTuples, nodeTuple{NodeID: nearestNodeID, ContactPoint: ContactPoint{Dist: dist, Lat: point.Latitude, Lon: point.Longitude, Time: point.Time}})
 	}
 
 	emptyNode := NodeContactDetails{ID: "", arrivalTime: 0, contactTime: 0}
@@ -190,7 +190,7 @@ const (
 /*
 Returns the nearest node and the distance to the node.
 */
-func (n *MetadataManager) getNearestNode(point *proto.Coordinate) (string, float64) {
+func (n *MetadataManager) getNearestNode(point *proto.Coordinate) (string, float64, common.Coord) {
 	key := "nodes"
 	ctx := context.Background()
 
@@ -198,17 +198,17 @@ func (n *MetadataManager) getNearestNode(point *proto.Coordinate) (string, float
 		Radius:    MMWAVE_RANGE,
 		Unit:      "m",
 		WithDist:  true,
-		WithCoord: false,
+		WithCoord: true,
 	}
 
-	members, err := n.redisClient.GeoRadius(ctx, key, point.Y, point.X, query).Result()
+	members, err := n.redisClient.GeoRadius(ctx, key, point.Longitude, point.Latitude, query).Result()
 	if err != nil {
 		glog.Errorf("Error getting nearest node: %v", err)
 	}
 	if len(members) == 0 {
-		return "", -1
+		return "", -1, common.Coord{}
 	}
-	return members[0].Name, members[0].Dist
+	return members[0].Name, members[0].Dist, common.Coord{Lat: members[0].Latitude, Lon: members[0].Longitude}
 }
 
 /*

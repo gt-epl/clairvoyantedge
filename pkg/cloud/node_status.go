@@ -1,8 +1,10 @@
 package cloud
 
 import (
+	"math"
 	"sync"
 
+	"github.com/golang/glog"
 	"github.gatech.edu/cs-epl/clairvoyantedge/pkg/common"
 )
 
@@ -23,6 +25,7 @@ func (n *NodeStatus) CanServe(arrivalTime float64, contactTime float64, maxConcu
 	n.mu.Lock()
 	defer n.mu.Unlock()
 
+	glog.Infof("node: %s | currentTime: %f | busyTimes: %v", n.id, currentTime, n.busyTimes)
 	// prune busy times that are in the past.
 	newBusyTimes := make([][]float64, 0)
 	for _, busyTime := range n.busyTimes {
@@ -38,7 +41,7 @@ func (n *NodeStatus) CanServe(arrivalTime float64, contactTime float64, maxConcu
 	for _, busyTime := range n.busyTimes {
 		if arrivalTime <= busyTime[1] && endTime >= busyTime[0] {
 			count++
-			if count > maxConcurrentRoutes {
+			if count >= maxConcurrentRoutes {
 				return false
 			}
 		}
@@ -56,21 +59,39 @@ func (n *NodeStatus) GetAvailableDeliveryBytes(nodeContactDetails NodeContactDet
 		return float64(0)
 	}
 
-	availableBytes := float64(0)
+	availableBits := float64(0)
 	for i := 1; i < numPoints; i++ {
-		prevDist := int(nodeContactDetails.contactPoints[i-1].Dist)
-		bw := n.info.GetDownloadSpeedAtDistance(prevDist)
+		prevDist := int(math.Ceil(nodeContactDetails.contactPoints[i-1].Dist))
 
-		elapsedTime := nodeContactDetails.contactPoints[i].Time - nodeContactDetails.contactPoints[i-1].Time
-		availableBytes += bw * elapsedTime
+		bw := n.info.GetDownloadSpeedAtDistance(prevDist)
+		elapsedTime := max(1, nodeContactDetails.contactPoints[i].Time-nodeContactDetails.contactPoints[i-1].Time)
+		availableBits += bw * elapsedTime
+
+		// TODO: remove debug
+		lat, lon := nodeContactDetails.contactPoints[i].Lat, nodeContactDetails.contactPoints[i].Lon
+		glog.Infof("node: %s | next point: (%f,%f) | prevDist: %d | contactTime: %f | bw@prevDist: %f",
+			n.id,
+			lat, lon,
+			prevDist,
+			elapsedTime,
+			bw)
 	}
 
 	// handle last point
 	prevDist := int(nodeContactDetails.contactPoints[numPoints-1].Dist)
 	bw := n.info.GetDownloadSpeedAtDistance(prevDist)
-	availableBytes += bw * 1 // 1 second of contact time.
+	availableBits += bw * 1 // 1 second of contact time.
 
-	return availableBytes
+	// TODO: remove debug
+	lat, lon := nodeContactDetails.contactPoints[numPoints-1].Lat, nodeContactDetails.contactPoints[numPoints-1].Lon
+	glog.Infof("node: %s | next point: (%f,%f) | prevDist: %d | contactTime: %f | bw@prevDist: %f",
+		n.id,
+		lat, lon,
+		prevDist,
+		1.0,
+		bw)
+
+	return availableBits / 8 // convert to bytes
 }
 
 /*
@@ -116,10 +137,11 @@ func (n *NodeStatus) FilterSegments(assignment *SegmentAssignment, currentTime f
 }
 
 /*
-Updates prefetch completition times for future requests.
-Also finalizes the segments to node assignment, ultimately informed to client.
+- Updates prefetch completition times for future requests.
+- Finalizes the segments to node assignment, ultimately informed to client.
+- Updates busy times for the node.
 */
-func (n *NodeStatus) UpdateStatus(assignment *SegmentAssignment, committedSegments []string, currentTime float64) {
+func (n *NodeStatus) UpdateStatus(assignment *SegmentAssignment, committedSegments []string, currentTime, arrivalTime, contactTime float64) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 
@@ -140,4 +162,7 @@ func (n *NodeStatus) UpdateStatus(assignment *SegmentAssignment, committedSegmen
 		}
 	}
 	assignment.segments = finalSegments
+	if len(finalSegments) > 0 {
+		n.busyTimes = append(n.busyTimes, []float64{arrivalTime, arrivalTime + contactTime})
+	}
 }

@@ -52,3 +52,8 @@ debug
 # Air live reload tmp directory (if using air)
 tmp/
 
+__pycache__/
+
+# Generated data
+generated/
+

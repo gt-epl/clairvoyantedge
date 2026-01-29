@@ -30,8 +30,17 @@ func NewClock(nodeAddrs []string) *Clock {
 			log.Printf("Failed to connect to node %s: %v", addr, err)
 			continue
 		}
+
+		client := proto.NewClockServiceClient(conn)
+		_, err = client.UpdateClock(context.Background(), &proto.ClockUpdateRequest{
+			NewClock: 0,
+		})
+		if err != nil {
+			log.Printf("Failed to reset clock on node %s: %v", addr, err)
+		}
+
 		connectedAddrs = append(connectedAddrs, addr)
-		clients = append(clients, proto.NewClockServiceClient(conn))
+		clients = append(clients, client)
 	}
 
 	return &Clock{
@@ -39,6 +48,18 @@ func NewClock(nodeAddrs []string) *Clock {
 		increment:   1,
 		nodeAddrs:   connectedAddrs,
 		clients:     clients,
+	}
+}
+
+func (c *Clock) Reset() {
+	c.currentTime = 0
+	for i, client := range c.clients {
+		_, err := client.UpdateClock(context.Background(), &proto.ClockUpdateRequest{
+			NewClock: c.currentTime,
+		})
+		if err != nil {
+			log.Printf("Failed to reset clock on node %s: %v", c.nodeAddrs[i], err)
+		}
 	}
 }
 
