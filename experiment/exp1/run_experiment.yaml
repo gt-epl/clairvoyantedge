@@ -1,0 +1,80 @@
+---
+# Ansible playbook to run exp1 experiment
+# Usage (from experiment/ folder): ansible-playbook -i exp1/inventory.ini exp1/run_experiment.yaml -e "num_nodes=5"
+# Supported num_nodes: 5, 10, 20
+
+- name: Calculate experiment parameters
+  hosts: localhost
+  gather_facts: false
+  vars:
+    num_nodes: 5  # Override with -e "num_nodes=5|10|20"
+    num_runs: 30 # Override with -e "num_runs=1...n"
+  tasks:
+    - name: Set experiment variables
+      set_fact:
+        node_dir: "{{ num_nodes }}nodes"
+        cacheable: true
+
+    - name: Display experiment info
+      debug:
+        msg: "Running exp1 with {{ num_nodes }} nodes, {{ num_runs }} runs"
+
+- name: One-time Redis setup
+  hosts: node0
+  gather_facts: false
+  tasks:
+    - name: Load data into Redis
+      shell: |
+        cd /tmp/experiment/common
+        bash load_redis.sh {{num_nodes}}
+      args:
+        executable: /bin/bash
+
+- name: Run experiment iterations
+  hosts: localhost
+  gather_facts: false
+  vars:
+    num_nodes: 5
+    num_runs: 30
+    start_run: 1
+  tasks:
+    - name: Run each iteration
+      shell: >
+        ansible-playbook -i exp1/inventory.ini exp1/run_iteration.yaml
+        -e "num_nodes={{ num_nodes }} run_num={{ item }}"
+      args:
+        chdir: "{{ playbook_dir | dirname }}"
+      loop: "{{ range((start_run | int), ((num_runs | int) + 1)) | list }}"
+
+- name: Collect results
+  hosts: localhost
+  gather_facts: false
+  tags: [collect_results]
+  vars:
+    num_nodes: 5
+    results_dir: "{{ playbook_dir | dirname }}/../results/exp1/{{ num_nodes }}nodes"
+  tasks:
+    - name: Create local results directory
+      file:
+        path: "{{ results_dir }}/logs"
+        state: directory
+
+    - name: Sync output files from node0
+      shell: >
+        rsync -avz -e ssh
+        --include='output.run*.txt*' --exclude='*'
+        node0:/tmp/experiment/exp1/{{ num_nodes }}nodes/
+        {{ results_dir }}/
+
+        rsync -avz -e ssh
+        --include='exp1.*.{{ num_nodes }}nodes.*.log' --exclude='*'
+        node0:/tmp/
+        {{ results_dir }}/logs/
+
+    - name: Sync edge logs from edge nodes
+      shell: >
+        rsync -avz -e ssh
+        --include='exp1.edge.{{ num_nodes }}nodes.*.{{ item }}.log' --exclude='*'
+        {{ item }}:/tmp/
+        {{ results_dir }}/logs/
+      loop: "{{ groups['edge_' + num_nodes|string + 'nodes'] }}"

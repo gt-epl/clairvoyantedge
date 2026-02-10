@@ -1,0 +1,62 @@
+---
+# Playbook for a single experiment iteration
+# Called (from experiment/ folder): ansible-playbook -i exp1/inventory.ini exp1/run_iteration.yaml -e "num_nodes=5 run_num=1"
+
+- name: "Run {{ run_num }} - Start edge servers"
+  hosts: edge_{{ num_nodes }}nodes
+  gather_facts: false
+  tasks:
+    - name: Start edge server
+      shell: |
+        nohup /tmp/bin/edge -config /tmp/experiment/exp1/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml -logtostderr \
+          > /tmp/exp1.edge.{{ num_nodes }}nodes.run{{ run_num }}.{{ inventory_hostname }}.log 2>&1 &
+
+- name: "Run {{ run_num }} - Start cloud server"
+  hosts: node0
+  gather_facts: false
+  tasks:
+    - name: Start cloud server
+      shell: |
+        nohup /tmp/bin/cloud -config /tmp/experiment/exp1/{{ num_nodes }}nodes/cloud.yaml -logtostderr \
+          > /tmp/exp1.cloud.{{ num_nodes }}nodes.run{{ run_num }}.log 2>&1 &
+
+    - name: Wait for servers to start
+      pause:
+        seconds: 5
+
+    - name: Configure clientrunner parameters
+      shell: |
+        yq -i '.numUsers = {{ run_num }}' /tmp/experiment/exp1/{{ num_nodes }}nodes/clientrunner.yaml
+        yq -i '.outputFile = "/tmp/experiment/exp1/{{ num_nodes }}nodes/output.run{{ run_num }}.txt"' \
+          /tmp/experiment/exp1/{{ num_nodes }}nodes/clientrunner.yaml
+
+    - name: Run clientrunner
+      shell: |
+        /tmp/bin/clientrunner -config /tmp/experiment/exp1/{{ num_nodes }}nodes/clientrunner.yaml -logtostderr \
+          > /tmp/exp1.clientrunner.{{ num_nodes }}nodes.run{{ run_num }}.log 2>&1
+
+- name: "Run {{ run_num }} - Kill servers"
+  hosts: edge_{{ num_nodes }}nodes
+  gather_facts: false
+  tags: [kill_servers]
+  tasks:
+    - name: Kill edge server
+      shell: pkill -f "/tmp/bin/edge" || true
+      failed_when: false
+
+- name: "Run {{ run_num }} - Kill cloud server"
+  hosts: node0
+  gather_facts: false
+  tags: [kill_servers]
+  tasks:
+    - name: Kill cloud server
+      shell: pkill -f "/tmp/bin/cloud" || true
+      failed_when: false
+
+    - name: Wait for processes to terminate
+      pause:
+        seconds: 2
+
+    - name: Run complete
+      debug:
+        msg: "Completed run {{ run_num }}"

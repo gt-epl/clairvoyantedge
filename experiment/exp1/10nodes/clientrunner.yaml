@@ -1,0 +1,10 @@
+numUsers: 1
+trajectoryDir: "/tmp/data/routes/line/"
+serverAddr: "0.0.0.0:60050"
+nodeFile: "/tmp/data/nodes/line/10nodes.csv"
+modelPath: "/tmp/data/bw_model"
+numVideos: 1
+outputFile: "/tmp/experiment/exp1/10nodes/output.txt"
+distribution: "zipf"  # zipf or random
+duration: -1 # in seconds, -1 implies run until all clients are done.
+

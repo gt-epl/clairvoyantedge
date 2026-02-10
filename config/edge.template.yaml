@@ -1,10 +1,11 @@
 nodeId: "node1"
-address: "0.0.0.0:60051"
-cloudAddress: "0.0.0.0:60050"
-modelFile: "model.txt"
+address: "0.0.0.0:50056"
+cloudAddress: 192.168.10.11:60050
 missedDeliveryThreshold: 10
+skipReassignment: false
 maxConcurrentRoutes: 2
 cacheSize: 40000000000
 cacheType: "lru"
 procastinationProportion: 0
-nodeFile: "/tmp/5nodes.csv"
+modelPath: "/tmp/data/bw_model"
+nodeFile: "/tmp/data/nodes/line/10nodes.csv"

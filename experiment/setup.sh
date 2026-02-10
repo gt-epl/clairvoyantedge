@@ -1,5 +1,5 @@
 ROOT=~/Workspace/ClairvoyantEdge/clairvoyantedge
-nodeinfo="$ROOT/data/nodes/line/5nodes.csv"
+nodeinfo="$ROOT/data/nodes/line/20nodes.csv"
 
 dst_dir=/tmp
 

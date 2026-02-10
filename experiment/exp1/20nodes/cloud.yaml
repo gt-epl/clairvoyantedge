@@ -1,0 +1,7 @@
+address: "0.0.0.0:60050"
+segmentRetrievalMode: "all2all" # all2all, curRouteNbr, allRouteNbr, local, nocache
+bookKeepingMode: "evictions" # evictions, recent
+redisAddress: "localhost:6379"
+nodeFile: "/tmp/data/nodes/line/20nodes.csv"
+modelPath: "/tmp/data/bw_model"
+maxConcurrentRoutes: 2

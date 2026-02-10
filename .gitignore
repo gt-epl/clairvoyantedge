@@ -56,4 +56,5 @@ __pycache__/
 
 # Generated data
 generated/
+results/
 
