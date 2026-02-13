@@ -1,0 +1,94 @@
+---
+# Ansible playbook to run exp2 experiment
+# Usage (from experiment/ folder): ansible-playbook -i exp2/inventory.ini exp2/run_experiment.yaml -e "num_nodes=5"
+# Supported num_nodes: 5
+
+- name: Calculate experiment parameters
+  hosts: localhost
+  gather_facts: false
+  vars:
+    num_nodes: 5  # Override with -e "num_nodes=5"
+  tasks:
+    - name: Set experiment variables
+      set_fact:
+        node_dir: "{{ num_nodes }}nodes"
+        cacheable: true
+
+    - name: Display experiment info
+      debug:
+        msg: "Running exp2 with {{ num_nodes }} nodes"
+
+- name: One-time Redis setup
+  hosts: node0
+  gather_facts: false
+  tasks:
+    - name: Load data into Redis
+      shell: |
+        redis-cli "flushall"
+        python /tmp/experiment/common/load_video_info.py --csv /tmp/data/video/bbb.csv --num-videos 1 --video-id video
+        python /tmp/experiment/common/load_node_info.py --csv /tmp/data/nodes/polygon/{{num_nodes}}nodes.csv
+      args:
+        executable: /bin/bash
+
+- name: Start edge servers
+  hosts: edge_{{ num_nodes }}nodes
+  gather_facts: false
+  tasks:
+    - name: Start edge server
+      shell: |
+        nohup /tmp/bin/edge -config /tmp/experiment/exp2/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml -logtostderr \
+          > /tmp/exp2.edge.{{ num_nodes }}nodes.{{ inventory_hostname }}.log 2>&1 &
+
+- name: Start cloud server
+  hosts: node0
+  gather_facts: false
+  tasks:
+    - name: Start cloud server
+      shell: |
+        nohup /tmp/bin/cloud -config /tmp/experiment/exp2/{{ num_nodes }}nodes/cloud.yaml -logtostderr \
+          > /tmp/exp2.cloud.{{ num_nodes }}nodes.log 2>&1 &
+
+    - name: Wait for servers to start
+      pause:
+        seconds: 5
+
+    - name: Run clientrunner
+      shell: |
+        yq -i eval '.outputFile = "/tmp/experiment/exp2/{{ num_nodes }}nodes/output.txt"' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
+
+        /tmp/bin/clientrunner -config /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml -logtostderr \
+          > /tmp/exp2.clientrunner.{{ num_nodes }}nodes.log 2>&1
+
+
+- name: Collect results
+  hosts: localhost
+  gather_facts: false
+  tags: [collect_results]
+  vars:
+    num_nodes: 5
+    results_dir: "{{ playbook_dir | dirname }}/../results/exp2/{{ num_nodes }}nodes"
+  tasks:
+    - name: Create local results directory
+      file:
+        path: "{{ results_dir }}/logs"
+        state: directory
+
+    - name: Sync output files from node0
+      shell: >
+        rsync -avz -e ssh
+        --include='output*.txt*' --exclude='*'
+        node0:/tmp/experiment/exp2/{{ num_nodes }}nodes/
+        {{ results_dir }}/
+
+        rsync -avz -e ssh
+        --include='exp2.*.{{ num_nodes }}nodes.*.log' --exclude='*'
+        node0:/tmp/
+        {{ results_dir }}/logs/
+
+    - name: Sync edge logs from edge nodes
+      shell: >
+        rsync -avz -e ssh
+        --include='exp2.edge.{{ num_nodes }}nodes*{{ item }}.log' --exclude='*'
+        {{ item }}:/tmp/
+        {{ results_dir }}/logs/
+      loop: "{{ groups['edge_' + num_nodes|string + 'nodes'] }}"

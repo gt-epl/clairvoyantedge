@@ -3,8 +3,8 @@
 
 import argparse
 import csv
+import itertools
 import math
-import random
 from pathlib import Path
 
 SPEED_M_S = 15
@@ -19,12 +19,14 @@ def haversine_m(lat1, lon1, lat2, lon2):
     return 2 * R * math.asin(math.sqrt(x))
 
 
-def gen_route(nodes_path: Path, out_path: Path, speed: float = SPEED_M_S, start_time: int = START_TIME):
+def gen_route(nodes_path: Path, out_path: Path, speed: float = SPEED_M_S, start_time: int = START_TIME, perm_index: int = 0):
     with open(nodes_path) as f:
         rows = list(csv.DictReader(f))
     nodes = [(float(r["latitude"]), float(r["longitude"])) for r in rows]
-    order = list(range(len(nodes)))
-    random.shuffle(order)
+    n = len(nodes)
+    total_perms = math.factorial(n)
+    idx = perm_index % total_perms if total_perms else 0
+    order = list(next(itertools.islice(itertools.permutations(range(n)), idx, idx + 1)))
 
     points = []
     t = start_time
@@ -56,9 +58,14 @@ def main():
     p.add_argument("-s", "--speed", type=float, default=SPEED_M_S)
     args = p.parse_args()
 
-    for i in range(args.num):
+    with open(args.nodes) as f:
+        n = sum(1 for _ in csv.DictReader(f))
+    max_routes = math.factorial(n)
+    num_routes = min(args.num, max_routes)
+
+    for i in range(num_routes):
         out_path = args.out / f"user{i}.csv"
-        gen_route(args.nodes, out_path, speed=args.speed)
+        gen_route(args.nodes, out_path, speed=args.speed, perm_index=i)
         print(out_path)
 
 

@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"math"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -147,20 +148,23 @@ func writeLogs(f *os.File, records []string) {
 	}
 }
 
-var conn *grpc.ClientConn
+/*
+All clients in generated routes start at arbitrary time timestamp 400 (seconds in simulation time).
+For poisson or uniform arrivals, timestamp is adjusted in this loop.
 
+if number of trajectories is less than num users, cycle through trajectories.
+*/
 func initializeClients(cfg *common.ClientRunnerConfig, edgeNodes []*common.EdgeNode) []*clientrunner.Client {
+
+	// used for user arrivals
+	rnd := rand.New(rand.NewSource(time.Now().UnixNano()))
 
 	clients := make([]*clientrunner.Client, 0)
 	var videoId string
 
 	trajectories := getFilesInDir(cfg.TrajectoryDir)
-	if len(trajectories) < cfg.NumUsers {
-		glog.Warningf("Not enough trajectories in %s. Cycling through trajectories to get %d users", cfg.TrajectoryDir, cfg.NumUsers)
-		// cycle through trajectories
-		for i := len(trajectories); i < cfg.NumUsers; i++ {
-			trajectories = append(trajectories, trajectories[i%len(trajectories)])
-		}
+	if len(trajectories) == 0 {
+		glog.Fatalf("No trajectories found in %s", cfg.TrajectoryDir)
 	}
 
 	var zipf *rand.Zipf
@@ -169,6 +173,7 @@ func initializeClients(cfg *common.ClientRunnerConfig, edgeNodes []*common.EdgeN
 		zipf = rand.NewZipf(r, 1.1, 1, uint64(cfg.NumVideos)-1)
 	}
 
+	startTimeOffset := float64(0)
 	for i := 0; i < cfg.NumUsers; i++ {
 		if cfg.Distribution == "zipf" {
 			videoId = "video" + strconv.Itoa(int(zipf.Uint64()))
@@ -176,7 +181,7 @@ func initializeClients(cfg *common.ClientRunnerConfig, edgeNodes []*common.EdgeN
 			videoId = "video" + strconv.Itoa(rand.Intn(cfg.NumVideos))
 		}
 		video := clientrunner.NewVideo(videoId)
-		trajectory := clientrunner.NewTrajectory(trajectories[i])
+		trajectory := clientrunner.NewTrajectory(trajectories[i%len(trajectories)], startTimeOffset)
 
 		conn, err := grpc.NewClient(cfg.ServerAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 		if err != nil {
@@ -191,6 +196,17 @@ func initializeClients(cfg *common.ClientRunnerConfig, edgeNodes []*common.EdgeN
 			conn,
 			cfg.Duration)
 		clients = append(clients, client)
+
+		if cfg.UserArrivalMode == common.UserArrivalModePoisson {
+			interArrival := math.Round(rnd.ExpFloat64() / cfg.UserArrivalRate)
+			startTimeOffset += interArrival
+		}
+
+		glog.Infof("startTimeOffset = %f, cfg.Duration = %f, i = %d, cfg.NumUsers = %d", startTimeOffset, cfg.Duration, i, cfg.NumUsers)
+		if startTimeOffset < cfg.Duration && i == cfg.NumUsers-1 {
+			// we are in duration mode. current cfg.NumUsers is incremented if we have exhaused it.
+			cfg.NumUsers += 1
+		} // else duration = -1, we run until all clients are done.
 	}
 	return clients
 }

@@ -8,6 +8,12 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+const (
+	UserArrivalModeDefault string = "default"
+	UserArrivalModePoisson string = "poisson"
+	UserArrivalModeUniform string = "uniform"
+)
+
 type CloudConfig struct {
 	Address                    string `yaml:"address"`
 	SegmentSourceSelectionMode string `yaml:"segmentSourceSelectionMode"` // how are nodes connected to retrieve segments. see enums in cloud/metadata.go
@@ -19,15 +25,17 @@ type CloudConfig struct {
 }
 
 type ClientRunnerConfig struct {
-	NumUsers      int     `yaml:"numUsers"`
-	TrajectoryDir string  `yaml:"trajectoryDir"`
-	ServerAddr    string  `yaml:"serverAddr"` //should be same as CloudConfig.Address
-	NumVideos     int     `yaml:"numVideos"`  // video ids will be video0, video1, ...
-	OutputFile    string  `yaml:"outputFile"`
-	Distribution  string  `yaml:"distribution"`
-	Duration      float64 `yaml:"duration"`
-	ModelPath     string  `yaml:"modelPath"`
-	NodeFile      string  `yaml:"nodeFile"` // CSV file with node info: name,address,model,latitude,longitude
+	NumUsers        int     `yaml:"numUsers"`
+	UserArrivalMode string  `yaml:"userArrivalMode"` // default, poisson, or uniform
+	UserArrivalRate float64 `yaml:"userArrivalRate"` // rate of user arrivals in arrivals per second. Applicable only non-default user arrival modes.
+	TrajectoryDir   string  `yaml:"trajectoryDir"`
+	ServerAddr      string  `yaml:"serverAddr"` //should be same as CloudConfig.Address
+	NodeFile        string  `yaml:"nodeFile"`   // CSV file with node info: name,address,model,latitude,longitude
+	ModelPath       string  `yaml:"modelPath"`
+	NumVideos       int     `yaml:"numVideos"` // video ids will be video0, video1, ...
+	Distribution    string  `yaml:"distribution"`
+	OutputFile      string  `yaml:"outputFile"`
+	Duration        float64 `yaml:"duration"`
 }
 
 type EdgeConfig struct {
@@ -60,6 +68,14 @@ func LoadConfig[T CloudConfig | ClientRunnerConfig | EdgeConfig](path string) (*
 
 	if err := yaml.Unmarshal(data, config); err != nil {
 		return nil, err
+	}
+
+	// If config type is ClientRunnerConfig, set UserArrivalMode to "default" if empty
+	switch cfg := any(config).(type) {
+	case *ClientRunnerConfig:
+		if cfg.UserArrivalMode == "" {
+			cfg.UserArrivalMode = UserArrivalModeDefault
+		}
 	}
 
 	return config, nil

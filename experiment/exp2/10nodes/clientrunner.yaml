@@ -1,0 +1,12 @@
+numUsers: 1
+userArrivalMode: "poisson"
+userArrivalRate: 0.2
+trajectoryDir: "/tmp/data/routes/polygon/5nodes/"
+serverAddr: "0.0.0.0:60050"
+nodeFile: "/tmp/data/nodes/polygon/5nodes.csv"
+modelPath: "/tmp/data/bw_model"
+numVideos: 2000
+outputFile: "tmp/experiment/exp2/5nodes/output.txt"
+distribution: "zipf"  # zipf or random
+duration: 3600 # in seconds (1 hour)
+

@@ -78,9 +78,14 @@ func NewMetadataManager(redisAddress string) *MetadataManager {
 	}
 }
 
+/*
+NOTE: for evaluation simplicity, video0 is always requested from redis so that only one video needs to be stored in redis.
+segments of video0 are emulated as the segments of videoID
+*/
 func (n *MetadataManager) GetVideoInfo(videoID string, segmentSourceSelectionMode string, bookKeepingMode string) *VideoInfo {
 	ctx := context.Background()
-	segment_names, err := n.redisClient.LRange(ctx, videoID, 0, -1).Result()
+	requestVideoID := "video0"
+	segment_names, err := n.redisClient.LRange(ctx, requestVideoID, 0, -1).Result()
 	if err != nil {
 		glog.Errorf("Error getting segment names: %v", err)
 		return nil

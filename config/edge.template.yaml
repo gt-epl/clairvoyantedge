@@ -8,4 +8,4 @@ cacheSize: 40000000000
 cacheType: "lru"
 procastinationProportion: 0
 modelPath: "/tmp/data/bw_model"
-nodeFile: "/tmp/data/nodes/line/10nodes.csv"
+nodeFile: "/tmp/data/nodes/polygon/5nodes.csv"

@@ -275,6 +275,7 @@ func (client *Client) RegisterWithCloud(serverAddr string, startTime float64) {
 		points = append(points, &proto.Coordinate{Latitude: p.Lat, Longitude: p.Lon, Speed: p.Speed, Time: p.Timestamp})
 	}
 	route := &proto.Route{Points: points, RouteId: client.trajectory.id}
+
 	req := proto.VideoRequest{ClientId: client.id, VideoId: client.video.videoId, Route: route, Timestamp: int64(startTime)}
 	cvreq := &proto.CVRequest{Request: &proto.CVRequest_Videorequest{Videorequest: &req}}
 

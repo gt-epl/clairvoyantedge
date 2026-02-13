@@ -9,7 +9,7 @@ import csv
 import argparse
 import os
 
-# Polygon area in km²
+# Polygon area in km^2
 AREA_KM2 = 40.0
 
 # First vertex (WGS84)

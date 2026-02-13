@@ -1,4 +1,10 @@
-# Experiment 1 - Ansible Setup
+# Experiment 1
+
+For nodes arranged in a line, ClairvoyantEdge delivers video to x simultaneous users that start at the same node and follow the same route.
+x varies from 1 to num_runs.
+
+This experiment evaluates how data delivery to users degrades as more simultaneous users are added to the system.
+
 
 ## Prerequisites
 
@@ -11,23 +17,19 @@
 
 ## Usage
 
-Run the experiment with a specific number of nodes:
+Run the experiment from the experiment folder with a specific number of nodes:
+Use `-e num_runs` to configure number of max simultaneous users. Default is 30.
 
 ```bash
-# 5 node setup (8 runs)
-ansible-playbook -i inventory.ini run_experiment.yaml -e "num_nodes=5"
-
-# 10 node setup (15 runs)
-ansible-playbook -i inventory.ini run_experiment.yaml -e "num_nodes=10"
-
-# 20 node setup (30 runs)
-ansible-playbook -i inventory.ini run_experiment.yaml -e "num_nodes=20"
+ansible-playbook -i exp1/inventory.ini exp1/run_experiment.yaml -e "num_nodes=5"
+ansible-playbook -i exp1/inventory.ini exp1/run_experiment.yaml -e "num_nodes=10"
+ansible-playbook -i exp1/inventory.ini exp1/run_experiment.yaml -e "num_nodes=20"
 ```
 
 ## What the experiment does
 
 1. **One-time setup**: Loads data into Redis on node0
-2. **For each run** (run_num = 1 to ceil(num_nodes * 1.5)):
+2. **For each run** 
    - Starts edge servers on node1 through nodeK
    - Starts cloud server on node0
    - Configures clientrunner.yaml:

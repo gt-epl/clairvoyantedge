@@ -26,8 +26,8 @@
 
     - name: Configure clientrunner parameters
       shell: |
-        yq -i '.numUsers = {{ run_num }}' /tmp/experiment/exp1/{{ num_nodes }}nodes/clientrunner.yaml
-        yq -i '.outputFile = "/tmp/experiment/exp1/{{ num_nodes }}nodes/output.run{{ run_num }}.txt"' \
+        yq -i eval '.numUsers = {{ run_num }}' /tmp/experiment/exp1/{{ num_nodes }}nodes/clientrunner.yaml
+        yq -i eval '.outputFile = "/tmp/experiment/exp1/{{ num_nodes }}nodes/output.run{{ run_num }}.txt"' \
           /tmp/experiment/exp1/{{ num_nodes }}nodes/clientrunner.yaml
 
     - name: Run clientrunner

@@ -1,10 +1,12 @@
 numUsers: 1
-trajectoryDir: "./"
+userArrivalMode: "default"
+userArrivalRate: 0.2
+trajectoryDir: "./data/routes/line/"
 serverAddr: "0.0.0.0:60050"
-nodeFile: "nodes.csv"
+nodeFile: "./data/nodes/line/5nodes.csv"
+modelPath: "./data/bw_model"
 numVideos: 20
-videoFile: "./input/bbb.csv"
+distribution: "zipf"  # how videos are picked from numVideos. default id video0, video1, ...
 outputFile: "output.txt"
-distribution: "zipf"  # zipf or random
 duration: -1 # in seconds, -1 implies run until all clients are done.
 
