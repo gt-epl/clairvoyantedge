@@ -1,13 +1,15 @@
 ---
 # Ansible playbook to run exp2 experiment
-# Usage (from experiment/ folder): ansible-playbook -i exp2/inventory.ini exp2/run_experiment.yaml -e "num_nodes=5"
-# Supported num_nodes: 5
+# Usage (from experiment/ folder): 
+# ansible-playbook -i exp2/inventory.ini exp2/run_experiment.yaml -e "num_nodes=5" -e "rate=0.2" -e "speed=15" -e "cache_size=1000000000"
+# Supported num_nodes: 5, 10, 20
+# Supported rate: 0.08, 0.1, 0.2
+# Supported speed: 10, 15
+# Supported cache_size: any (in bytes)
 
 - name: Calculate experiment parameters
   hosts: localhost
   gather_facts: false
-  vars:
-    num_nodes: 5  # Override with -e "num_nodes=5"
   tasks:
     - name: Set experiment variables
       set_fact:
@@ -16,7 +18,7 @@
 
     - name: Display experiment info
       debug:
-        msg: "Running exp2 with {{ num_nodes }} nodes"
+        msg: "Running exp2: rate={{ rate }} | speed={{ speed }}mps | cache_size={{ cache_size }} | num_nodes={{ num_nodes }}"
 
 - name: One-time Redis setup
   hosts: node0
@@ -25,15 +27,21 @@
     - name: Load data into Redis
       shell: |
         redis-cli "flushall"
-        python /tmp/experiment/common/load_video_info.py --csv /tmp/data/video/bbb.csv --num-videos 1 --video-id video
-        python /tmp/experiment/common/load_node_info.py --csv /tmp/data/nodes/polygon/{{num_nodes}}nodes.csv
+        python /tmp/experiment/common/load_video_info.py --csv /tmp/data/video/bbb_900segs.csv --num-videos 1 --video-id video
+        python /tmp/experiment/common/load_node_info.py --csv /tmp/data/nodes/polygon/old/{{num_nodes}}nodes.csv
       args:
         executable: /bin/bash
 
 - name: Start edge servers
   hosts: edge_{{ num_nodes }}nodes
   gather_facts: false
+  vars:
+    cache_size: 40000000000 # 40GB
   tasks:
+    - name: Configure edge server parameters
+      shell: |
+        yq -i eval '.cacheSize = {{ cache_size }}' /tmp/experiment/exp2/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml
+
     - name: Start edge server
       shell: |
         nohup /tmp/bin/edge -config /tmp/experiment/exp2/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml -logtostderr \
@@ -52,43 +60,116 @@
       pause:
         seconds: 5
 
-    - name: Run clientrunner
+    # - name: Configure clientrunner parameters
+    #   shell: |
+    #     yq -i eval '.duration = 3600' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
+    #     yq -i eval '.outputFile = "/tmp/experiment/exp2/{{ num_nodes }}nodes/output.txt"' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
+    #     yq -i eval '.trajectoryDir = "/tmp/data/routes/polygon/{{ num_nodes }}nodes/{{ speed }}mps/"' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
+    #     yq -i eval '.userArrivalRate = {{ rate }}' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
+
+    - name: Configure clientrunner parameters
       shell: |
         yq -i eval '.outputFile = "/tmp/experiment/exp2/{{ num_nodes }}nodes/output.txt"' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
+        yq -i eval '.trajectoryDir = "/tmp/data/nodes/polygon/old/routes/lam{{ rate }}_{{ speed }}mps/"' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
 
+    - name: Run clientrunner
+      shell: |
         /tmp/bin/clientrunner -config /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml -logtostderr \
           > /tmp/exp2.clientrunner.{{ num_nodes }}nodes.log 2>&1
 
+- name: Kill servers
+  hosts: edge_{{ num_nodes }}nodes
+  gather_facts: false
+  tags: [kill_servers]
+  tasks:
+    - name: Kill edge server
+      shell: pkill -f "/tmp/bin/edge" || true
+      failed_when: false
+
+- name: Kill cloud server
+  hosts: node0
+  gather_facts: false
+  tags: [kill_servers]
+  tasks:
+    - name: Kill cloud server
+      shell: pkill -f "/tmp/bin/cloud" || true
+      failed_when: false
+
+    - name: Wait for processes to terminate
+      pause:
+        seconds: 2
+
 
 - name: Collect results
-  hosts: localhost
+  hosts: localhost,cloud,edge_{{ num_nodes }}nodes
   gather_facts: false
-  tags: [collect_results]
   vars:
-    num_nodes: 5
-    results_dir: "{{ playbook_dir | dirname }}/../results/exp2/{{ num_nodes }}nodes"
+    cache_size: 40000000000 # 40GB in bytes # override with -e "cache_size=40000000000"
+    cache_size_in_gb: "{{ ((cache_size | int) / 1000000000) | int }}"
+    results_dir: "{{ playbook_dir | dirname }}/../results/exp2/{{ num_nodes }}nodes/lam{{ rate }}_{{ speed }}mps_{{ cache_size_in_gb }}GB"
+    edge_nodes: edge_{{ num_nodes }}nodes
+  tags: [collect_result]
   tasks:
-    - name: Create local results directory
+    - name: Create results directory
       file:
         path: "{{ results_dir }}/logs"
         state: directory
+      delegate_to: localhost
 
     - name: Sync output files from node0
-      shell: >
-        rsync -avz -e ssh
-        --include='output*.txt*' --exclude='*'
-        node0:/tmp/experiment/exp2/{{ num_nodes }}nodes/
-        {{ results_dir }}/
+      ansible.posix.synchronize:
+        src: /tmp/experiment/exp2/{{ num_nodes }}nodes/
+        dest: "{{ results_dir }}/"
+        mode: pull
+        rsync_opts:
+          - "--include=output*.txt"
+          - "--exclude=*"
+      delegate_to: localhost
+      when: inventory_hostname in groups['cloud']
 
-        rsync -avz -e ssh
-        --include='exp2.*.{{ num_nodes }}nodes.*.log' --exclude='*'
-        node0:/tmp/
-        {{ results_dir }}/logs/
+    - name: sync stats from edge nodes
+      ansible.posix.synchronize:
+        src: "/tmp/*stats.csv"
+        dest: "{{ results_dir }}/"
+        mode: pull
+        rsync_opts:
+          - "--include=*.csv"
+          - "--exclude=*"
+      delegate_to: localhost
+      when: inventory_hostname in groups[edge_nodes]
 
-    - name: Sync edge logs from edge nodes
-      shell: >
-        rsync -avz -e ssh
-        --include='exp2.edge.{{ num_nodes }}nodes*{{ item }}.log' --exclude='*'
-        {{ item }}:/tmp/
-        {{ results_dir }}/logs/
-      loop: "{{ groups['edge_' + num_nodes|string + 'nodes'] }}"
+# - name: Collect results
+#   hosts: localhost
+#   gather_facts: false
+#   tags: [collect_results]
+#   vars:
+#     cache_size: 40000000000 # 40GB in bytes
+#     cache_size_in_gb: "{{ ((cache_size | int) / 1000000000) | int }}"
+#     results_dir: "{{ playbook_dir | dirname }}/../results/exp2/{{ num_nodes }}nodes/lam{{ rate }}_{{ speed }}mps_{{ cache_size_in_gb }}GB"
+#   tasks:
+#     - name: Create local results directory
+#       file:
+#         path: "{{ results_dir }}/logs"
+#         state: directory
+
+#     - name: Sync output files from node0
+#       shell: >
+#         rsync -avz -e ssh
+#         --include='output*.txt*' --exclude='*'
+#         node0:/tmp/experiment/exp2/{{ num_nodes }}nodes/
+#         {{ results_dir }}/
+
+#         # rsync -avz -e ssh
+#         # --include='exp2.*.{{ num_nodes }}nodes.*.log' --exclude='*'
+#         # node0:/tmp/
+#         # {{ results_dir }}/logs/
+
+#     - name: Sync edge logs from edge nodes
+#       shell: >
+#         rsync -avz -e ssh
+#         --include='exp2.edge.{{ num_nodes }}nodes*{{ item }}.log' 
+#         --include='*.csv'
+#         --exclude='*'
+#         {{ item }}:/tmp/
+#         {{ results_dir }}/logs/
+#       loop: "{{ groups['edge_' + num_nodes|string + 'nodes'] }}"

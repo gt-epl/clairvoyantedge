@@ -8,5 +8,5 @@ modelPath: "/tmp/data/bw_model"
 numVideos: 2000
 outputFile: "tmp/experiment/exp2/5nodes/output.txt"
 distribution: "zipf"  # zipf or random
-duration: 3600 # in seconds (1 hour)
+duration: 1800 # in seconds (30 minutes)
 

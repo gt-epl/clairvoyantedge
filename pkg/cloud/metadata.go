@@ -2,8 +2,7 @@ package cloud
 
 /*
 Contains Redis wrapper to manage metadata pertaining to geohashed nodes and videos.
-NOTE: data is added to redis by a python scripts:
-data_uploader.py
+NOTE: data is added to redis by a python scripts: load_video_info.py and load_node_info.py
 
 Also contains metadata pertaining to segment source selection and book keeping.
 */
@@ -14,6 +13,7 @@ import (
 	"math/rand"
 	"slices"
 	"strconv"
+	"sync"
 
 	"github.com/golang/glog"
 	"github.com/redis/go-redis/v9"
@@ -35,6 +35,7 @@ const (
 
 type MetadataManager struct {
 	redisClient *redis.Client
+	videoMap    map[string]*VideoInfo // videoID -> VideoInfo. The current RegisterWithCloud function is sequential so this is not concurrent safe.
 }
 
 type ContactPoint struct {
@@ -62,6 +63,8 @@ type VideoInfo struct {
 	ID       string
 	Segments []Segment
 
+	mu sync.Mutex // videoinfo access can race during reassignment of segments to nodes, so we need to lock it.
+
 	// for segment source selection
 	bookKeepingMode            string
 	segmentSourceSelectionMode string
@@ -75,15 +78,24 @@ func NewMetadataManager(redisAddress string) *MetadataManager {
 		redisClient: redis.NewClient(&redis.Options{
 			Addr: redisAddress,
 		}),
+		videoMap: make(map[string]*VideoInfo),
 	}
 }
 
 /*
-NOTE: for evaluation simplicity, video0 is always requested from redis so that only one video needs to be stored in redis.
-segments of video0 are emulated as the segments of videoID
+If it's a new video, it is retrieved from redis and stored in the videoMap.
 */
 func (n *MetadataManager) GetVideoInfo(videoID string, segmentSourceSelectionMode string, bookKeepingMode string) *VideoInfo {
 	ctx := context.Background()
+
+	if _, ok := n.videoMap[videoID]; ok {
+		return n.videoMap[videoID]
+	}
+
+	/*
+		NOTE: for evaluation simplicity, video0 is always requested from redis so that only one video needs to be stored in redis.
+		segments of video0 are emulated as the segments of videoID
+	*/
 	requestVideoID := "video0"
 	segment_names, err := n.redisClient.LRange(ctx, requestVideoID, 0, -1).Result()
 	if err != nil {
@@ -116,7 +128,7 @@ func (n *MetadataManager) GetVideoInfo(videoID string, segmentSourceSelectionMod
 		segments = append(segments, segment)
 	}
 
-	return &VideoInfo{
+	vi := &VideoInfo{
 		ID:                         videoID,
 		Segments:                   segments,
 		bookKeepingMode:            bookKeepingMode,
@@ -124,6 +136,8 @@ func (n *MetadataManager) GetVideoInfo(videoID string, segmentSourceSelectionMod
 		segmentIDToSourceMap:       make(map[string][]string),
 		allRouteNbrMap:             make(map[string]map[string]bool),
 	}
+	n.videoMap[videoID] = vi
+	return vi
 }
 
 /*
@@ -141,12 +155,12 @@ func (n *MetadataManager) GetNearestNodes(route *proto.Route) []NodeContactDetai
 	}
 	nodeTuples := make([]nodeTuple, 0)
 	for _, point := range route.Points {
-		nearestNodeID, dist, coord := n.getNearestNode(point)
+		nearestNodeID, dist, _ := n.getNearestNode(point)
 
 		//TODO: remove debug
-		if nearestNodeID != "" {
-			glog.Infof("nearestNodeID: %s | coord: (%f,%f) | point: (%f,%f) | dist: %f", nearestNodeID, coord.Lat, coord.Lon, point.Latitude, point.Longitude, dist)
-		}
+		//if nearestNodeID != "" {
+		//	glog.Infof("nearestNodeID: %s | coord: (%f,%f) | point: (%f,%f) | dist: %f", nearestNodeID, coord.Lat, coord.Lon, point.Latitude, point.Longitude, dist)
+		//}
 
 		nodeTuples = append(nodeTuples, nodeTuple{NodeID: nearestNodeID, ContactPoint: ContactPoint{Dist: dist, Lat: point.Latitude, Lon: point.Longitude, Time: point.Time}})
 	}
@@ -226,6 +240,8 @@ There are 5 possible ways to connect nodes:
 5. NoCache: no cache is used. To test the sensitivity to cache size. This indicates a zero-size cache.
 */
 func (v *VideoInfo) GetOptimalSegmentSourceNode(targetNodeID string, segmentID string, neighborNodes []NodeContactDetails) string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
 
 	switch v.segmentSourceSelectionMode {
 
@@ -306,6 +322,8 @@ There are 2 implementations.
 2. BookKeepingModeEvictions: keeps all sources of segment, but evicts segments based on sendPrefetchAssignment response from node.
 */
 func (vi *VideoInfo) UpdateSegmentSourceMap(targetNodeID string, committedSegments []string, evictedSegments []string) {
+	vi.mu.Lock()
+	defer vi.mu.Unlock()
 
 	switch vi.bookKeepingMode {
 	case BookKeepingModeRecent:
@@ -313,6 +331,9 @@ func (vi *VideoInfo) UpdateSegmentSourceMap(targetNodeID string, committedSegmen
 			vi.segmentIDToSourceMap[segId] = []string{targetNodeID}
 		}
 	case BookKeepingModeEvictions:
+		//DEBUG
+		glog.Infof("@magic@ UpdateSegmentSourceMap: targetNodeID = %s | len(committedSegments) = %d | len(evictedSegments) = %d", targetNodeID, len(committedSegments), len(evictedSegments))
+
 		// TODO: this does not work with procrastination logic. We need an out of band mechanism to track evicted segments from nodes.
 		for _, segId := range committedSegments {
 			vi.segmentIDToSourceMap[segId] = append(vi.segmentIDToSourceMap[segId], targetNodeID)

@@ -4,6 +4,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/golang/glog"
 	"github.gatech.edu/cs-epl/clairvoyantedge/pkg/common"
@@ -26,5 +28,21 @@ func main() {
 	}
 
 	server := edge.NewServer(cfg)
+
+	sigChan := make(chan os.Signal, 1)
+	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
+
+	statsFile := "/tmp/" + cfg.NodeID + "_stats.csv"
+	go func() {
+		<-sigChan
+		if err := server.FlushStats(statsFile); err != nil {
+			glog.Errorf("Failed to flush stats: %v", err)
+		} else {
+			glog.Infof("Flushed stats to %s", statsFile)
+		}
+		glog.Flush()
+		os.Exit(0)
+	}()
+
 	server.Start()
 }

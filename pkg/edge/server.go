@@ -40,3 +40,8 @@ func (s *Server) Start() {
 		log.Fatalf("failed to serve: %v", err)
 	}
 }
+
+// FlushStats writes edge delivery stats to the given file path (e.g. on SIGINT).
+func (s *Server) FlushStats(filePath string) error {
+	return s.edgeService.FlushStats(filePath)
+}

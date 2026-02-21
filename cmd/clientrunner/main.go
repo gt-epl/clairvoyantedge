@@ -167,6 +167,10 @@ func initializeClients(cfg *common.ClientRunnerConfig, edgeNodes []*common.EdgeN
 		glog.Fatalf("No trajectories found in %s", cfg.TrajectoryDir)
 	}
 
+	if cfg.NumUsers == -1 {
+		cfg.NumUsers = len(trajectories)
+	}
+
 	var zipf *rand.Zipf
 	if cfg.Distribution == "zipf" {
 		r := rand.New(rand.NewSource(time.Now().UnixNano()))
@@ -174,6 +178,7 @@ func initializeClients(cfg *common.ClientRunnerConfig, edgeNodes []*common.EdgeN
 	}
 
 	startTimeOffset := float64(0)
+
 	for i := 0; i < cfg.NumUsers; i++ {
 		if cfg.Distribution == "zipf" {
 			videoId = "video" + strconv.Itoa(int(zipf.Uint64()))
@@ -200,13 +205,13 @@ func initializeClients(cfg *common.ClientRunnerConfig, edgeNodes []*common.EdgeN
 		if cfg.UserArrivalMode == common.UserArrivalModePoisson {
 			interArrival := math.Round(rnd.ExpFloat64() / cfg.UserArrivalRate)
 			startTimeOffset += interArrival
+			glog.Infof("startTimeOffset = %f, cfg.Duration = %f, i = %d, cfg.NumUsers = %d", startTimeOffset, cfg.Duration, i, cfg.NumUsers)
+			if startTimeOffset < cfg.Duration && i == cfg.NumUsers-1 {
+				// we are in duration mode. current cfg.NumUsers is incremented if we have exhaused it.
+				cfg.NumUsers += 1
+			} // else duration = -1, we run until all clients are done.
 		}
 
-		glog.Infof("startTimeOffset = %f, cfg.Duration = %f, i = %d, cfg.NumUsers = %d", startTimeOffset, cfg.Duration, i, cfg.NumUsers)
-		if startTimeOffset < cfg.Duration && i == cfg.NumUsers-1 {
-			// we are in duration mode. current cfg.NumUsers is incremented if we have exhaused it.
-			cfg.NumUsers += 1
-		} // else duration = -1, we run until all clients are done.
 	}
 	return clients
 }

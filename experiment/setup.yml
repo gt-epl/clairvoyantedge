@@ -1,0 +1,71 @@
+---
+# Ansible playbook to sync repo to cloud and edge nodes (replaces setup.sh)
+# Uses posix.synchronize for parallel rsync across hosts.
+#
+# Prereq: ansible-galaxy collection install ansible.posix
+#
+# Usage (from experiment/ or repo root):
+#   ansible-playbook -i exp2/inventory.ini setup.yml
+#   ansible-playbook -i exp2/inventory.ini setup.yml -e "num_nodes=10"
+
+- name: Sync full tree to cloud (node0)
+  hosts: cloud
+  gather_facts: false
+  vars:
+    project_root: "{{ playbook_dir | dirname }}"
+    num_nodes: 10 # Override with -e "num_nodes=5|10|20"
+  tasks:
+    - name: Sync bin to node0
+      ansible.posix.synchronize:
+        src: "{{ project_root }}/bin/"
+        dest: "/tmp/bin/"
+        delete: false
+        rsync_opts:
+          - "--omit-dir-times"
+
+    - name: Sync experiment to node0
+      ansible.posix.synchronize:
+        src: "{{ project_root }}/experiment/"
+        dest: "/tmp/experiment/"
+        delete: false
+        rsync_opts:
+          - "--omit-dir-times"
+
+    - name: Sync data to node0
+      ansible.posix.synchronize:
+        src: "{{ project_root }}/data/"
+        dest: "/tmp/data/"
+        delete: false
+        rsync_opts:
+          - "--omit-dir-times"
+
+- name: Sync bin/edge, experiment, and data (excl. routes) to edge nodes in parallel
+  hosts: "edge_{{ num_nodes }}nodes"
+  gather_facts: false
+  vars:
+    project_root: "{{ playbook_dir | dirname }}"
+  tasks:
+    - name: Sync edge binary to edge node
+      ansible.posix.synchronize:
+        src: "{{ project_root }}/bin/edge"
+        dest: "/tmp/bin/edge"
+        delete: false
+        rsync_opts:
+          - "--omit-dir-times"
+
+    - name: Sync experiment to edge node
+      ansible.posix.synchronize:
+        src: "{{ project_root }}/experiment/"
+        dest: "/tmp/experiment/"
+        delete: false
+        rsync_opts:
+          - "--omit-dir-times"
+
+    - name: Sync data to edge node (exclude routes)
+      ansible.posix.synchronize:
+        src: "{{ project_root }}/data/"
+        dest: "/tmp/data/"
+        delete: false
+        rsync_opts:
+          - "--omit-dir-times"
+          - "--exclude=routes"

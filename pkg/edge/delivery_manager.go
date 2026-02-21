@@ -52,6 +52,15 @@ type DeliveryManager struct {
 	evictedSegments      [][]string
 
 	clock *common.ClockService
+
+	// stats
+	bytesFromCloud int64
+	bytesFromPeer  int64
+	bytesFromCache int64
+}
+
+func (dm *DeliveryManager) GetStats() (int64, int64, int64) {
+	return dm.bytesFromCloud, dm.bytesFromPeer, dm.bytesFromCache
 }
 
 func NewDeliveryManager(config *common.EdgeConfig, clockService *common.ClockService) *DeliveryManager {
@@ -110,12 +119,14 @@ Returns the segment metadata for the given segmentID and routeId for client deli
 The same function is used for missed delivery scenario where the subsequent node prefetches the segment. This is indicated by isEdge flag.
 */
 func (dm *DeliveryManager) GetSegment(videoID string, segmentID string, routeID string, isEdge bool) (*SegmentMetadata, error) {
-	dm.routesMu.RLock()
-	if _, ok := dm.clients[routeID]; !ok {
-		glog.Errorf("Route %s not found", routeID)
-		return nil, errors.New("route not found")
+	if !isEdge {
+		dm.routesMu.RLock()
+		if _, ok := dm.clients[routeID]; !ok {
+			glog.Errorf("Route %s not found", routeID)
+			return nil, errors.New("route not found")
+		}
+		dm.routesMu.RUnlock()
 	}
-	dm.routesMu.RUnlock()
 
 	segment, hasSegment := dm.cache.HasSegment(videoID, segmentID)
 	if !hasSegment {
@@ -181,7 +192,7 @@ func (dm *DeliveryManager) AddRoute(routeInfo *RouteInfo) []string {
 	}
 	glog.Infof("Delivery Manager expected to commit %d segments amounting to %d bytes", len(committedSegmentsEstimate), sizeIncEstimate)
 	routeInfo.Segments = committedSegmentsEstimate
-	dm.enqueueForPrefetch(routeInfo.ClientID)
+	dm.enqueueForPrefetch(routeInfo)
 	return committedSegmentIDs
 
 }
@@ -245,6 +256,8 @@ func (dm *DeliveryManager) prefetchRoutine() {
 						totalPrefetchSegSize += segment.Size
 						dm.updateLinkAvailability(currentTime, sourceNodeID, segment.Size)
 					}
+				} else {
+					dm.bytesFromCache += segment.Size
 				}
 			}
 			dm.pendingPrefetchSize -= totalPrefetchSegSize
@@ -309,20 +322,21 @@ func (dm *DeliveryManager) prefetchSegment(routeID string, sourceNodeID string, 
 			dm.evictedSegments = append(dm.evictedSegments, evicted...)
 			dm.evictedSegmentsMutex.Unlock()
 		}
+		dm.bytesFromCloud += segment.Size
+	} else {
+		dm.bytesFromPeer += segment.Size
 	}
 	return sourceNodeID
 }
 
-func (dm *DeliveryManager) enqueueForPrefetch(clientID string) {
-
-	routeInfo, _ := dm.clients[clientID]
+func (dm *DeliveryManager) enqueueForPrefetch(routeInfo *RouteInfo) {
 
 	currentTime := dm.clock.GetCurrentTime()
 	procastinationTime := (routeInfo.ArrivalTime - currentTime) * dm.procastinationProportion
 	priority := int64(currentTime + math.Round(procastinationTime))
 
 	priorityQueueItem := &common.PriorityQueueItem{
-		Value:    clientID,
+		Value:    routeInfo.ClientID,
 		Priority: priority,
 	}
 	glog.Infof("time: %d | enqueuing clientID: %s | priority: %d | arrival: %d", int(currentTime), routeInfo.ClientID, int(priority), int(routeInfo.ArrivalTime))

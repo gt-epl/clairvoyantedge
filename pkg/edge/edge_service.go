@@ -2,6 +2,8 @@ package edge
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"sync"
 
 	"github.com/golang/glog"
@@ -134,4 +136,12 @@ func (s *EdgeService) canMakeContact(routeId string, start, end float64) bool {
 		s.contactHistory[routeId] = []float64{start, end}
 	}
 	return !isBusy
+}
+
+// FlushStats writes delivery manager stats (bytesFromCloud, bytesFromPeer) to the given file path.
+// Call this on shutdown (e.g. on SIGINT) to persist stats.
+func (s *EdgeService) FlushStats(filePath string) error {
+	bytesFromCloud, bytesFromPeer, bytesFromCache := s.manager.GetStats()
+	data := fmt.Sprintf("bytesFromCloud,bytesFromPeer,bytesFromCache\n%d,%d,%d\n", bytesFromCloud, bytesFromPeer, bytesFromCache)
+	return os.WriteFile(filePath, []byte(data), 0644)
 }

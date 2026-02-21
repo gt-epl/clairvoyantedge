@@ -1,7 +1,7 @@
-#ROOT=~/Workspace/ClairvoyantEdge/clairvoyantedge
-ROOT=~/Workspace/clairvoyantedge
+ROOT=~/Workspace/ClairvoyantEdge/clairvoyantedge
+# ROOT=~/Workspace/clairvoyantedge
 
-nodeinfo="$ROOT/data/nodes/polygon/5nodes.csv"
+nodeinfo="$ROOT/data/nodes/polygon/10nodes.csv"
 
 dst_dir=/tmp
 

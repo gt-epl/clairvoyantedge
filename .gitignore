@@ -54,9 +54,12 @@ tmp/
 
 __pycache__/
 
+# dataset
+cv-data.tgz
+
 # Generated data
 generated/
 results/
-data/routes/polygon/5nodes
-data/routes/polygon/10nodes
+data/
+
 
