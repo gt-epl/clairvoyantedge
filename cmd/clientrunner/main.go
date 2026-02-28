@@ -179,12 +179,27 @@ func initializeClients(cfg *common.ClientRunnerConfig, edgeNodes []*common.EdgeN
 
 	startTimeOffset := float64(0)
 
+	uniqVideoIds := make(map[string]bool)
+	// Print count of uniqVideoIds into a file
+	outputFile := cfg.OutputFile + ".uniq_video_count"
+	f, err := os.Create(outputFile)
+	if err != nil {
+		glog.Errorf("Failed to create output file for uniqVideoIds count: %v", err)
+	} else {
+		_, err := f.WriteString(fmt.Sprintf("%d\n", len(uniqVideoIds)))
+		if err != nil {
+			glog.Errorf("Failed to write uniqVideoIds count: %v", err)
+		}
+		f.Close()
+	}
+
 	for i := 0; i < cfg.NumUsers; i++ {
 		if cfg.Distribution == "zipf" {
 			videoId = "video" + strconv.Itoa(int(zipf.Uint64()))
 		} else {
 			videoId = "video" + strconv.Itoa(rand.Intn(cfg.NumVideos))
 		}
+		uniqVideoIds[videoId] = true
 		video := clientrunner.NewVideo(videoId)
 		trajectory := clientrunner.NewTrajectory(trajectories[i%len(trajectories)], startTimeOffset)
 

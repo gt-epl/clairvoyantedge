@@ -7,18 +7,14 @@
 # Supported speed: 10, 15
 # Supported cache_size: any (in bytes)
 
-- name: Calculate experiment parameters
+- name: Display experiment parameters
   hosts: localhost
   gather_facts: false
   tasks:
-    - name: Set experiment variables
-      set_fact:
-        node_dir: "{{ num_nodes }}nodes"
-        cacheable: true
-
-    - name: Display experiment info
+    - name: Show experiment variables
       debug:
-        msg: "Running exp2: rate={{ rate }} | speed={{ speed }}mps | cache_size={{ cache_size }} | num_nodes={{ num_nodes }}"
+        msg: |
+          Running exp2 | num_nodes={{ num_nodes }} | rate={{ rate }} | speed={{ speed }}mps | cache_size={{ cache_size }} | cache_type={{ cache_type }}
 
 - name: One-time Redis setup
   hosts: node0
@@ -35,12 +31,11 @@
 - name: Start edge servers
   hosts: edge_{{ num_nodes }}nodes
   gather_facts: false
-  vars:
-    cache_size: 40000000000 # 40GB
   tasks:
     - name: Configure edge server parameters
       shell: |
         yq -i eval '.cacheSize = {{ cache_size }}' /tmp/experiment/exp2/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml
+        yq -i eval '.cacheType = "{{ cache_type }}"' /tmp/experiment/exp2/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml
 
     - name: Start edge server
       shell: |
@@ -59,13 +54,6 @@
     - name: Wait for servers to start
       pause:
         seconds: 5
-
-    # - name: Configure clientrunner parameters
-    #   shell: |
-    #     yq -i eval '.duration = 3600' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
-    #     yq -i eval '.outputFile = "/tmp/experiment/exp2/{{ num_nodes }}nodes/output.txt"' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
-    #     yq -i eval '.trajectoryDir = "/tmp/data/routes/polygon/{{ num_nodes }}nodes/{{ speed }}mps/"' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
-    #     yq -i eval '.userArrivalRate = {{ rate }}' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
 
     - name: Configure clientrunner parameters
       shell: |
@@ -104,15 +92,14 @@
   hosts: localhost,cloud,edge_{{ num_nodes }}nodes
   gather_facts: false
   vars:
-    cache_size: 40000000000 # 40GB in bytes # override with -e "cache_size=40000000000"
     cache_size_in_gb: "{{ ((cache_size | int) / 1000000000) | int }}"
-    results_dir: "{{ playbook_dir | dirname }}/../results/exp2/{{ num_nodes }}nodes/lam{{ rate }}_{{ speed }}mps_{{ cache_size_in_gb }}GB"
+    results_dir: "{{ playbook_dir | dirname }}/../results/exp2/{{ num_nodes }}nodes/lam{{ rate }}_{{ speed }}mps_{{ cache_size_in_gb }}GB_{{ cache_type }}"
     edge_nodes: edge_{{ num_nodes }}nodes
   tags: [collect_result]
   tasks:
     - name: Create results directory
       file:
-        path: "{{ results_dir }}/logs"
+        path: "{{ results_dir }}"
         state: directory
       delegate_to: localhost
 
@@ -122,7 +109,7 @@
         dest: "{{ results_dir }}/"
         mode: pull
         rsync_opts:
-          - "--include=output*.txt"
+          - "--include=output.txt*"
           - "--exclude=*"
       delegate_to: localhost
       when: inventory_hostname in groups['cloud']
@@ -137,39 +124,3 @@
           - "--exclude=*"
       delegate_to: localhost
       when: inventory_hostname in groups[edge_nodes]
-
-# - name: Collect results
-#   hosts: localhost
-#   gather_facts: false
-#   tags: [collect_results]
-#   vars:
-#     cache_size: 40000000000 # 40GB in bytes
-#     cache_size_in_gb: "{{ ((cache_size | int) / 1000000000) | int }}"
-#     results_dir: "{{ playbook_dir | dirname }}/../results/exp2/{{ num_nodes }}nodes/lam{{ rate }}_{{ speed }}mps_{{ cache_size_in_gb }}GB"
-#   tasks:
-#     - name: Create local results directory
-#       file:
-#         path: "{{ results_dir }}/logs"
-#         state: directory
-
-#     - name: Sync output files from node0
-#       shell: >
-#         rsync -avz -e ssh
-#         --include='output*.txt*' --exclude='*'
-#         node0:/tmp/experiment/exp2/{{ num_nodes }}nodes/
-#         {{ results_dir }}/
-
-#         # rsync -avz -e ssh
-#         # --include='exp2.*.{{ num_nodes }}nodes.*.log' --exclude='*'
-#         # node0:/tmp/
-#         # {{ results_dir }}/logs/
-
-#     - name: Sync edge logs from edge nodes
-#       shell: >
-#         rsync -avz -e ssh
-#         --include='exp2.edge.{{ num_nodes }}nodes*{{ item }}.log' 
-#         --include='*.csv'
-#         --exclude='*'
-#         {{ item }}:/tmp/
-#         {{ results_dir }}/logs/
-#       loop: "{{ groups['edge_' + num_nodes|string + 'nodes'] }}"

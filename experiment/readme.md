@@ -26,8 +26,8 @@ Fig 12. in paper
         2.[x] user speed
     2. Deployment-related factors:
         1.[x] cache storage size
-        2.[] cache eviction policy
+        2.[x] cache eviction policy
 2. Storage conservation: 
-    1.[] cache eviction policy
+    1.[x] cache eviction policy
     2.[] prefetching policy (procrastination)
 

@@ -3,6 +3,7 @@ package edge
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -38,7 +39,8 @@ const (
 const (
 	// this is strict lru. objects are tagged as "needed". Only uneeded objects are evicted.
 	LRU = "lru"
-	LFU = "lfu" //unimplemented
+	LFU = "lfu"
+	POP = "pop" // zipf rank based eviction
 )
 
 const (
@@ -274,7 +276,7 @@ Segments added to segmentMap are not removed until delivered. Once delivered, th
 Evictions are done based on the following policies:
 - LRU: least recently used
 - LFU: least frequently used
-- TODO: Popularity-based: least popular segments are evicted first.
+- POP: zipf rank based eviction
 */
 func (cache *SegmentCache) addToEvictable(curSeg *SegmentMetadata) {
 	segmentKey := fmt.Sprintf("%s_%s", curSeg.videoID, curSeg.segmentID)
@@ -295,6 +297,29 @@ func (cache *SegmentCache) addToEvictable(curSeg *SegmentMetadata) {
 		var idx int
 		for i, segId := range cache.evictable {
 			if curSeg.popularity < cache.segmentMap[segId].popularity {
+				idx = i
+				break
+			}
+		}
+		cache.evictable = insert(cache.evictable, idx, segmentKey)
+		cache.evictableSize += curSeg.segSize
+		cache.addEvent(curSeg.videoID, curSeg.segmentID, "", EvictableEvent)
+
+	case POP:
+		var idx int
+		curRank, err := strconv.ParseInt(curSeg.videoID[len("video"):], 10, 64)
+		if err != nil {
+			glog.Errorf("Error parsing video ID: %v", err)
+			return
+		}
+		for i, segId := range cache.evictable {
+			videoId, _ := strings.Split(segId, "_")[0], strings.Split(segId, "_")[1]
+			rank, err := strconv.ParseInt(videoId[len("video"):], 10, 64)
+			if err != nil {
+				glog.Errorf("Error parsing video ID: %v", err)
+				return
+			}
+			if rank < curRank {
 				idx = i
 				break
 			}

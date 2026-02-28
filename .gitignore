@@ -56,10 +56,10 @@ __pycache__/
 
 # dataset
 cv-data.tgz
+data/
 
 # Generated data
 generated/
 results/
-data/
 
 
