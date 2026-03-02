@@ -74,7 +74,7 @@ func NewDeliveryManager(config *common.EdgeConfig, clockService *common.ClockSer
 		prefetchQueue:            &common.PriorityQueue{},
 		prefetchQueueMutex:       sync.Mutex{},
 		pendingPrefetchSize:      0,
-		procastinationProportion: 0.5,
+		procastinationProportion: config.ProcastinationProportion,
 		evictedSegmentsMutex:     sync.Mutex{},
 		evictedSegments:          make([][]string, 0),
 		edgeNodes:                make(map[string]*common.EdgeNode),

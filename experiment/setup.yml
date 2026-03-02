@@ -45,6 +45,12 @@
   vars:
     project_root: "{{ playbook_dir | dirname }}"
   tasks:
+    - name: Create dirs
+      shell: |
+        mkdir -p /tmp/bin/
+        mkdir -p /tmp/experiment/exp2/
+        mkdir -p /tmp/data/
+
     - name: Sync edge binary to edge node
       ansible.posix.synchronize:
         src: "{{ project_root }}/bin/edge"

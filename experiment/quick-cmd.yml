@@ -1,9 +1,0 @@
-- name: Run experiment
-  hosts: edge_10nodes
-  gather_facts: false
-  tasks:
-    - name: Run command
-      shell: |
-        sudo add-apt-repository ppa:rmescandon/yq -y
-        sudo apt-get update
-        sudo apt-get install -y yq

@@ -78,9 +78,7 @@ func (s *EdgeService) GetSegment(ctx context.Context, req *proto.SegmentRequest)
 	glog.Infof("Got segment %s request from client %s", req.SegmentId, req.ClientId)
 	if req.Remove { // case 3 - disconnect request
 		s.contactMutex.Lock()
-		if _, ok := s.contactHistory[req.ClientId]; ok {
-			delete(s.contactHistory, req.ClientId)
-		}
+		delete(s.contactHistory, req.ClientId)
 		s.contactMutex.Unlock()
 	} else if len(req.SegmentId) == 0 { // case 1 - first contact request
 		// this is the first contact request

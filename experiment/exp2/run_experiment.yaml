@@ -14,7 +14,7 @@
     - name: Show experiment variables
       debug:
         msg: |
-          Running exp2 | num_nodes={{ num_nodes }} | rate={{ rate }} | speed={{ speed }}mps | cache_size={{ cache_size }} | cache_type={{ cache_type }}
+          Running exp2 | num_nodes={{ num_nodes }} | rate={{ rate }} | speed={{ speed }}mps | cache_size={{ cache_size }} | cache_type={{ cache_type }} | delay_fraction={{ delay_fraction }}
 
 - name: One-time Redis setup
   hosts: node0
@@ -36,6 +36,7 @@
       shell: |
         yq -i eval '.cacheSize = {{ cache_size }}' /tmp/experiment/exp2/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml
         yq -i eval '.cacheType = "{{ cache_type }}"' /tmp/experiment/exp2/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml
+        yq -i eval '.procastinationProportion = {{ delay_fraction }}' /tmp/experiment/exp2/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml
 
     - name: Start edge server
       shell: |
@@ -93,7 +94,7 @@
   gather_facts: false
   vars:
     cache_size_in_gb: "{{ ((cache_size | int) / 1000000000) | int }}"
-    results_dir: "{{ playbook_dir | dirname }}/../results/exp2/{{ num_nodes }}nodes/lam{{ rate }}_{{ speed }}mps_{{ cache_size_in_gb }}GB_{{ cache_type }}"
+    results_dir: "{{ playbook_dir | dirname }}/../results/exp2/{{ num_nodes }}nodes/lam{{ rate }}_{{ speed }}mps_{{ cache_size_in_gb }}GB_{{ cache_type }}_delay{{ delay_fraction }}"
     edge_nodes: edge_{{ num_nodes }}nodes
   tags: [collect_result]
   tasks:

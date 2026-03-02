@@ -3,5 +3,6 @@
 num_nodes: 5
 rate: 0.1
 speed: 15
-cache_size: 40000000000  # 40GB in bytes
-cache_type: lru
+cache_size: 40000000000  # 40GB in bytes # edge config.cacheSize
+cache_type: lru # edge config.cacheType
+delay_fraction: 0.0 # edge config.procastinationProportion

@@ -48,8 +48,8 @@ type EdgeConfig struct {
 	MaxConcurrentRoutes      int     `yaml:"maxConcurrentRoutes"` // same as CloudConfig.MaxConcurrentRoutes
 	CacheSize                int64   `yaml:"cacheSize"`
 	CacheType                string  `yaml:"cacheType"`
-	ProcastinationProportion float64 `yaml:"procastinationProportion"`
-	NodeFile                 string  `yaml:"nodeFile"` // CSV file with node info: name,address,model,latitude,longitude
+	ProcastinationProportion float64 `yaml:"procastinationProportion"` // how much do we prcrastinate on prefetching? Delay added as a fraction of lead time (time window between request and user arrival)
+	NodeFile                 string  `yaml:"nodeFile"`                 // CSV file with node info: name,address,model,latitude,longitude
 }
 
 // LoadConfig loads a YAML config file into the specified config type.
