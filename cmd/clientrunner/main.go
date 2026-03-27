@@ -52,7 +52,7 @@ func main() {
 		wg := new(sync.WaitGroup)
 		for _, client := range clients {
 
-			if client.GetStartTime() < timestamp+float64(100) && !client.IsRegistered() {
+			if client.GetStartTime() < timestamp+cfg.UserLeadTime && !client.IsRegistered() {
 				client.RegisterWithCloud(cfg.ServerAddr, float64(timestamp))
 
 			} else if !client.IsDone(timestamp) && client.GetStartTime() < timestamp {

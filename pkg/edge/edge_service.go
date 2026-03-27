@@ -139,7 +139,28 @@ func (s *EdgeService) canMakeContact(routeId string, start, end float64) bool {
 // FlushStats writes delivery manager stats (bytesFromCloud, bytesFromPeer) to the given file path.
 // Call this on shutdown (e.g. on SIGINT) to persist stats.
 func (s *EdgeService) FlushStats(filePath string) error {
-	bytesFromCloud, bytesFromPeer, bytesFromCache := s.manager.GetStats()
+	stats := s.manager.GetStats()
+	bytesFromCloud := stats.BytesFromCloud
+	bytesFromPeer := stats.BytesFromPeer
+	bytesFromCache := stats.BytesFromCache
 	data := fmt.Sprintf("bytesFromCloud,bytesFromPeer,bytesFromCache\n%d,%d,%d\n", bytesFromCloud, bytesFromPeer, bytesFromCache)
-	return os.WriteFile(filePath, []byte(data), 0644)
+	err := os.WriteFile(filePath, []byte(data), 0644)
+	if err != nil {
+		return err
+	}
+
+	data = "videoID,frequency\n"
+	for videoID, frequency := range stats.videoFrequency {
+		data += fmt.Sprintf("%s,%d\n", videoID, frequency)
+	}
+	err = os.WriteFile(filePath+".videoFrequency", []byte(data), 0644)
+	if err != nil {
+		return err
+	}
+
+	data = "sizeLogs,pendingPrefetchSizeLogs,prefetchSkippedFullBackhaulLogs,prefetchSkippedFullCacheLogs\n"
+	for i := range len(stats.SizeLogs) {
+		data += fmt.Sprintf("%d,%d,%d,%d\n", stats.SizeLogs[i], stats.PendingPrefetchSizeLogs[i], stats.prefetchSkippedFullBackhaulLogs[i], stats.prefetchSkippedFullCacheLogs[i])
+	}
+	return os.WriteFile(filePath+".size", []byte(data), 0644)
 }

@@ -1,12 +1,13 @@
 numUsers: -1 # all users
 userArrivalMode: "default"
 userArrivalRate: 0.2
-trajectoryDir: "/tmp/data/nodes/polygon/routes/"
+userLeadTime: 100 # in seconds
+trajectoryDir: "/tmp/data/nodes/polygon/10nodes/routes/"
 serverAddr: "0.0.0.0:60050"
-nodeFile: "/tmp/data/nodes/polygon/10nodes.csv"
+nodeFile: "/tmp/data/nodes/polygon/10nodes/10nodes.csv"
 modelPath: "/tmp/data/bw_model"
 numVideos: 2000
 outputFile: "/tmp/experiment/exp2/10nodes/output.txt"
 distribution: "zipf"  # zipf or random
-duration: -1 # in seconds (30 minutes)
+duration: -1 #till all clients are done.
 

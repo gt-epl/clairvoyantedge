@@ -46,6 +46,7 @@
     project_root: "{{ playbook_dir | dirname }}"
   tasks:
     - name: Create dirs
+      tags: [create_dirs]
       shell: |
         mkdir -p /tmp/bin/
         mkdir -p /tmp/experiment/exp2/

@@ -70,6 +70,10 @@ type SegmentCache struct {
 	promoteCount     int64
 	acceptCount      int64
 	events           []Event // this was used to arrive at the procrastination heuristic.
+
+	// per-video request frequency: counts distinct routes (clients) that requested each video
+	videoFrequency   map[string]int64
+	videoRoutesSeen  map[string]map[string]bool // videoID -> set of routeIDs seen
 }
 
 func NewSegmentCache(size int64, cachetype string, clock *common.ClockService) *SegmentCache {
@@ -81,6 +85,8 @@ func NewSegmentCache(size int64, cachetype string, clock *common.ClockService) *
 		currentTimestamp: 0,
 		events:           make([]Event, 0),
 		clock:            clock,
+		videoFrequency:   make(map[string]int64),
+		videoRoutesSeen:  make(map[string]map[string]bool),
 	}
 	return segmentCache
 }
@@ -137,6 +143,8 @@ func (cache *SegmentCache) AddSegment(routeID string, videoID string, segmentID 
 		videoId, segmentId := strings.Split(evictedId, "_")[0], strings.Split(evictedId, "_")[1]
 		cache.addEvent(videoId, segmentId, "", PopEvent)
 	}
+
+	cache.trackVideoRequest(videoID, routeID)
 
 	if _, ok := cache.segmentMap[segmentKey]; !ok {
 		cache.segmentMap[segmentKey] = &SegmentMetadata{
@@ -319,7 +327,7 @@ func (cache *SegmentCache) addToEvictable(curSeg *SegmentMetadata) {
 				glog.Errorf("Error parsing video ID: %v", err)
 				return
 			}
-			if rank < curRank {
+			if rank > curRank { // higher rank means more popular
 				idx = i
 				break
 			}
@@ -369,5 +377,32 @@ func (cache *SegmentCache) GetEvictionCount() int64 {
 	return cache.evictCount
 }
 func (cache *SegmentCache) GetCurrentStorageUsed() int64 {
-	return cache.currentSize
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	return cache.currentSize - cache.evictableSize
+}
+
+// trackVideoRequest records the first time a given route requests a video,
+// incrementing the video's frequency count once per (videoID, routeID) pair.
+// Must be called with cache.mu held.
+func (cache *SegmentCache) trackVideoRequest(videoID string, routeID string) {
+	if _, ok := cache.videoRoutesSeen[videoID]; !ok {
+		cache.videoRoutesSeen[videoID] = make(map[string]bool)
+	}
+	if !cache.videoRoutesSeen[videoID][routeID] {
+		cache.videoRoutesSeen[videoID][routeID] = true
+		cache.videoFrequency[videoID]++
+	}
+}
+
+// GetVideoFrequency returns a snapshot of per-video request counts (distinct
+// client routes that requested each video) at this edge node.
+func (cache *SegmentCache) GetVideoFrequency() map[string]int64 {
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	snapshot := make(map[string]int64, len(cache.videoFrequency))
+	for k, v := range cache.videoFrequency {
+		snapshot[k] = v
+	}
+	return snapshot
 }

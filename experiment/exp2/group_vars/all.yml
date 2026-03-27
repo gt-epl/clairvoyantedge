@@ -6,3 +6,4 @@ speed: 15
 cache_size: 40000000000  # 40GB in bytes # edge config.cacheSize
 cache_type: lru # edge config.cacheType
 delay_fraction: 0.0 # edge config.procastinationProportion
+lead_time: 100 # client runner config.userLeadTime

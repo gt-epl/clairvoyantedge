@@ -14,7 +14,7 @@
     - name: Show experiment variables
       debug:
         msg: |
-          Running exp2 | num_nodes={{ num_nodes }} | rate={{ rate }} | speed={{ speed }}mps | cache_size={{ cache_size }} | cache_type={{ cache_type }} | delay_fraction={{ delay_fraction }}
+          Running exp2 | num_nodes={{ num_nodes }} | rate={{ rate }} | speed={{ speed }}mps | cache_size={{ cache_size }} | cache_type={{ cache_type }} | delay_fraction={{ delay_fraction }} | lead_time={{ lead_time }}
 
 - name: One-time Redis setup
   hosts: node0
@@ -24,7 +24,7 @@
       shell: |
         redis-cli "flushall"
         python /tmp/experiment/common/load_video_info.py --csv /tmp/data/video/bbb_900segs.csv --num-videos 1 --video-id video
-        python /tmp/experiment/common/load_node_info.py --csv /tmp/data/nodes/polygon/old/{{num_nodes}}nodes.csv
+        python /tmp/experiment/common/load_node_info.py --csv /tmp/data/nodes/polygon/{{num_nodes}}nodes/{{num_nodes}}nodes.csv
       args:
         executable: /bin/bash
 
@@ -37,6 +37,10 @@
         yq -i eval '.cacheSize = {{ cache_size }}' /tmp/experiment/exp2/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml
         yq -i eval '.cacheType = "{{ cache_type }}"' /tmp/experiment/exp2/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml
         yq -i eval '.procastinationProportion = {{ delay_fraction }}' /tmp/experiment/exp2/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml
+        yq -i eval '.maxConcurrentRoutes = 2' /tmp/experiment/exp2/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml
+        yq -i eval '.nodeFile = "/tmp/data/nodes/polygon/{{num_nodes}}nodes/{{num_nodes}}nodes.csv"' /tmp/experiment/exp2/{{ num_nodes }}nodes/{{ inventory_hostname }}.yaml
+
+
 
     - name: Start edge server
       shell: |
@@ -59,7 +63,8 @@
     - name: Configure clientrunner parameters
       shell: |
         yq -i eval '.outputFile = "/tmp/experiment/exp2/{{ num_nodes }}nodes/output.txt"' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
-        yq -i eval '.trajectoryDir = "/tmp/data/nodes/polygon/old/routes/lam{{ rate }}_{{ speed }}mps/"' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
+        yq -i eval '.trajectoryDir = "/tmp/data/nodes/polygon/{{num_nodes}}nodes/routes/lam{{ rate }}_{{ speed }}mps/"' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
+        yq -i eval '.userLeadTime = {{ lead_time }}' /tmp/experiment/exp2/{{ num_nodes }}nodes/clientrunner.yaml
 
     - name: Run clientrunner
       shell: |
@@ -83,6 +88,11 @@
     - name: Kill cloud server
       shell: pkill -f "/tmp/bin/cloud" || true
       failed_when: false
+
+    - name: Count overcommitments
+      shell: |
+        cat /tmp/exp2.cloud.{{ num_nodes }}nodes.log | grep "overcommitted" | wc -l > /tmp/overcommitments.txt
+        mv /tmp/overcommitments.txt /tmp/experiment/exp2/{{ num_nodes }}nodes/overcommitments.txt
 
     - name: Wait for processes to terminate
       pause:
@@ -111,17 +121,18 @@
         mode: pull
         rsync_opts:
           - "--include=output.txt*"
+          - "--include=overcommitments.txt"
           - "--exclude=*"
       delegate_to: localhost
       when: inventory_hostname in groups['cloud']
 
     - name: sync stats from edge nodes
       ansible.posix.synchronize:
-        src: "/tmp/*stats.csv"
+        src: "/tmp/"
         dest: "{{ results_dir }}/"
         mode: pull
         rsync_opts:
-          - "--include=*.csv"
+          - "--include=*.csv*"
           - "--exclude=*"
       delegate_to: localhost
       when: inventory_hostname in groups[edge_nodes]

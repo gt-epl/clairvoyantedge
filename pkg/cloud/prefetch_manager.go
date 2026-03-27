@@ -129,8 +129,8 @@ func (p *PrefetchManager) AssignSegmentsToNodes(videoInfo *VideoInfo, nodes []No
 			curIdx++
 		}
 
-		// Check 3: filter segments that can be prefetched within the available backhaul bytes within the deadline
-		currentNode.FilterSegments(&assignment, currentTime)
+		// // Check 3: filter segments that can be prefetched within the available backhaul bytes within the deadline
+		// currentNode.FilterSegments(&assignment, currentTime)
 
 		// Check 4: Confirm with node if it can serve the segment. limited storage at each node may cause this to fail.
 		committedSegments, evictedSegments := p.SendPrefetchAssignment(clientID, videoInfo.ID, nodeContactDetail.ID, assignment)

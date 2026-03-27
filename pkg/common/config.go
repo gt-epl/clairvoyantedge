@@ -9,9 +9,9 @@ import (
 )
 
 const (
-	UserArrivalModeDefault string = "default"
-	UserArrivalModePoisson string = "poisson"
-	UserArrivalModeUniform string = "uniform"
+	UserArrivalModeDefault string = "default" // do not change the start time of the client routes.
+	UserArrivalModePoisson string = "poisson" // use poisson distribution to decide when client routes start.
+	UserArrivalModeUniform string = "uniform" // UNIMPLEMTED: uniformly distribute client routes over the duration.
 )
 
 type CloudConfig struct {
@@ -28,6 +28,7 @@ type ClientRunnerConfig struct {
 	NumUsers        int     `yaml:"numUsers"`
 	UserArrivalMode string  `yaml:"userArrivalMode"` // default, poisson, or uniform
 	UserArrivalRate float64 `yaml:"userArrivalRate"` // rate of user arrivals in arrivals per second. Applicable only non-default user arrival modes.
+	UserLeadTime    float64 `yaml:"userLeadTime"`    // lead time for user arrivals in seconds. Applicable only non-default user arrival modes.
 	TrajectoryDir   string  `yaml:"trajectoryDir"`
 	ServerAddr      string  `yaml:"serverAddr"` //should be same as CloudConfig.Address
 	NodeFile        string  `yaml:"nodeFile"`   // CSV file with node info: name,address,model,latitude,longitude

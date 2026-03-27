@@ -1,12 +1,13 @@
-numUsers: 1
-userArrivalMode: "poisson"
+numUsers: -1
+userArrivalMode: "default"
 userArrivalRate: 0.2
-trajectoryDir: "/tmp/data/routes/polygon/5nodes/"
+userLeadTime: 100 # in seconds
+trajectoryDir: "/tmp/data/nodes/polygon/5nodes/routes/"
 serverAddr: "0.0.0.0:60050"
-nodeFile: "/tmp/data/nodes/polygon/5nodes.csv"
+nodeFile: "/tmp/data/nodes/polygon/5nodes/5nodes.csv"
 modelPath: "/tmp/data/bw_model"
 numVideos: 2000
-outputFile: "tmp/experiment/exp2/5nodes/output.txt"
+outputFile: "/tmp/experiment/exp2/5nodes/output.txt"
 distribution: "zipf"  # zipf or random
-duration: 1800 # in seconds (30 minutes)
+duration: -1 #till all clients are done.
 

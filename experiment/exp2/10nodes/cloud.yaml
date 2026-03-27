@@ -2,6 +2,6 @@ address: "0.0.0.0:60050"
 segmentSourceSelectionMode: "all2all" # all2all, curRouteNbr, allRouteNbr, local, nocache
 bookKeepingMode: "evictions" # evictions, recent
 redisAddress: "localhost:6379"
-nodeFile: "/tmp/data/nodes/polygon/10nodes.csv"
+nodeFile: "/tmp/data/nodes/polygon/10nodes/10nodes.csv"
 modelPath: "/tmp/data/bw_model"
 maxConcurrentRoutes: 2

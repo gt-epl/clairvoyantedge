@@ -54,13 +54,24 @@ type DeliveryManager struct {
 	clock *common.ClockService
 
 	// stats
-	bytesFromCloud int64
-	bytesFromPeer  int64
-	bytesFromCache int64
+	stats DMStats
 }
 
-func (dm *DeliveryManager) GetStats() (int64, int64, int64) {
-	return dm.bytesFromCloud, dm.bytesFromPeer, dm.bytesFromCache
+type DMStats struct {
+	BytesFromCloud                  int64
+	BytesFromPeer                   int64
+	BytesFromCache                  int64
+	SizeLogs                        []int64
+	PendingPrefetchSizeLogs         []int64
+	prefetchSkippedFullBackhaulLogs []int64
+	prefetchSkippedFullCacheLogs    []int64
+
+	videoFrequency map[string]int64
+}
+
+func (dm *DeliveryManager) GetStats() DMStats {
+	dm.stats.videoFrequency = dm.cache.GetVideoFrequency()
+	return dm.stats
 }
 
 func NewDeliveryManager(config *common.EdgeConfig, clockService *common.ClockService) *DeliveryManager {
@@ -95,8 +106,7 @@ func NewDeliveryManager(config *common.EdgeConfig, clockService *common.ClockSer
 }
 
 /*
-Returns all the segment IDs for the given routeId.
-Need to make sure pending prefetches <= current time are completed.
+Returns all the segment IDs locally available for the given routeId.
 */
 func (dm *DeliveryManager) GetAllSegments(clientID string) []string {
 	dm.routesMu.RLock()
@@ -109,6 +119,9 @@ func (dm *DeliveryManager) GetAllSegments(clientID string) []string {
 	}
 
 	for _, segment := range dm.clients[clientID].Segments {
+		if _, hasSegment := dm.cache.HasSegment(dm.clients[clientID].VideoID, segment.ID); !hasSegment {
+			continue
+		}
 		segments = append(segments, segment.ID)
 	}
 	return segments
@@ -159,7 +172,7 @@ func (dm *DeliveryManager) AddRoute(routeInfo *RouteInfo) []string {
 	}
 	dm.routesMu.Unlock()
 
-	availableSpace := dm.cache.GetAvailableFreeSpace() - dm.pendingPrefetchSize
+	availableSpace := dm.cache.GetAvailableFreeSpace()
 
 	glog.Infof("available free space = %d | size of pending prefetches  = %d", availableSpace, dm.pendingPrefetchSize)
 
@@ -168,20 +181,13 @@ func (dm *DeliveryManager) AddRoute(routeInfo *RouteInfo) []string {
 	committedSegmentIDs := make([]string, 0)
 
 	for _, segment := range routeInfo.Segments {
-		deadline := routeInfo.ArrivalTime
 
 		if segment.Size+sizeIncEstimate > availableSpace {
 			glog.Info("Out of cache space.")
 			break
 		}
 
-		canPrefetch := dm.checkLinkAvailability(dm.clock.GetCurrentTime(), segment.Size, deadline, segment.SourceNodeID)
-
 		_, isSegmentLocal := dm.cache.HasSegment(routeInfo.VideoID, segment.ID)
-		if !isSegmentLocal && !canPrefetch {
-			break
-		}
-
 		if !isSegmentLocal {
 			dm.pendingPrefetchSize += segment.Size
 		}
@@ -238,6 +244,8 @@ As a failsafe, we can have getallsegments() block to ensure necessary segments a
 func (dm *DeliveryManager) prefetchRoutine() {
 	timeUpdateChannel := dm.clock.GetUpdateChannel()
 	for currentTime := range timeUpdateChannel {
+		skippedSegmentSize := int64(0)
+		skippedSegmentSizeFullCache := int64(0)
 		for { // continue until no more routes to prefech in the current time.
 			tokenID := dm.dequeueForPrefetch(currentTime)
 			if tokenID == "" {
@@ -251,17 +259,29 @@ func (dm *DeliveryManager) prefetchRoutine() {
 				_, isSegmentLocal := dm.cache.HasSegment(routeInfo.VideoID, segment.ID)
 
 				if !isSegmentLocal {
-					sourceNodeID := dm.prefetchSegment(routeInfo.ClientID, segment.SourceNodeID, routeInfo.VideoID, segment)
-					if sourceNodeID != "" {
-						totalPrefetchSegSize += segment.Size
-						dm.updateLinkAvailability(currentTime, sourceNodeID, segment.Size)
+					if dm.checkLinkAvailability(currentTime, segment.Size, routeInfo.ArrivalTime, segment.SourceNodeID) {
+						sourceNodeID := dm.prefetchSegment(routeInfo.ClientID, segment.SourceNodeID, routeInfo.VideoID, segment)
+						if sourceNodeID != "" {
+							totalPrefetchSegSize += segment.Size
+							dm.updateLinkAvailability(currentTime, sourceNodeID, segment.Size)
+						} else {
+							skippedSegmentSizeFullCache += segment.Size
+						}
+					} else {
+						skippedSegmentSize += segment.Size
 					}
 				} else {
-					dm.bytesFromCache += segment.Size
+					dm.stats.BytesFromCache += segment.Size
 				}
 			}
 			dm.pendingPrefetchSize -= totalPrefetchSegSize
 		}
+
+		// reuse the prefetch routine to dump logs on cache size.
+		dm.stats.SizeLogs = append(dm.stats.SizeLogs, dm.cache.GetCurrentStorageUsed())
+		dm.stats.PendingPrefetchSizeLogs = append(dm.stats.PendingPrefetchSizeLogs, dm.pendingPrefetchSize)
+		dm.stats.prefetchSkippedFullBackhaulLogs = append(dm.stats.prefetchSkippedFullBackhaulLogs, skippedSegmentSize)
+		dm.stats.prefetchSkippedFullCacheLogs = append(dm.stats.prefetchSkippedFullCacheLogs, skippedSegmentSizeFullCache)
 	}
 }
 
@@ -322,9 +342,9 @@ func (dm *DeliveryManager) prefetchSegment(routeID string, sourceNodeID string, 
 			dm.evictedSegments = append(dm.evictedSegments, evicted...)
 			dm.evictedSegmentsMutex.Unlock()
 		}
-		dm.bytesFromCloud += segment.Size
+		dm.stats.BytesFromCloud += segment.Size
 	} else {
-		dm.bytesFromPeer += segment.Size
+		dm.stats.BytesFromPeer += segment.Size
 	}
 	return sourceNodeID
 }
